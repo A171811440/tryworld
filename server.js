@@ -293,9 +293,33 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname.startsWith("/assets/") && u.pathname.endsWith(".mp3")) {
       const file = path.join(publicDir, "assets", path.basename(u.pathname));
       if (fs.existsSync(file)) {
+        /* Range support: some mobile browsers refuse / stall on mp3
+           served without content-length + accept-ranges. */
+        const size = fs.statSync(file).size;
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+        if (range && (range[1] || range[2])) {
+          let lo = range[1] ? parseInt(range[1], 10) : 0;
+          let hi = range[2] ? parseInt(range[2], 10) : size - 1;
+          if (!range[1]) { lo = Math.max(0, size - hi); hi = size - 1; }
+          hi = Math.min(hi, size - 1);
+          if (lo > hi) {
+            res.writeHead(416, { "content-range": `bytes */${size}` });
+            return res.end();
+          }
+          res.writeHead(206, {
+            "content-type": "audio/mpeg",
+            "cache-control": "public, max-age=86400",
+            "accept-ranges": "bytes",
+            "content-range": `bytes ${lo}-${hi}/${size}`,
+            "content-length": hi - lo + 1,
+          });
+          return fs.createReadStream(file, { start: lo, end: hi }).pipe(res);
+        }
         res.writeHead(200, {
           "content-type": "audio/mpeg",
           "cache-control": "public, max-age=86400",
+          "accept-ranges": "bytes",
+          "content-length": size,
         });
         return fs.createReadStream(file).pipe(res);
       }
