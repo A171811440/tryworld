@@ -20,6 +20,9 @@
  *   GET  /api/status    which reply engine is configured (no secrets).
  */
 const http = require("http");
+const https = require("https");
+const crypto = require("crypto");
+const zlib = require("zlib");
 const fs = require("fs");
 const path = require("path");
 
@@ -30,6 +33,7 @@ const emotions = {};
 const presence = new Map(); // id -> {region, lastSeen}
 const publicDir = path.join(__dirname, "public");
 const html = fs.readFileSync(path.join(publicDir, "index.html"));
+const htmlGzip = zlib.gzipSync(html, { level: 9 });
 
 function sendJson(res, code, obj) {
   res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
@@ -588,6 +592,191 @@ function ttsCachePut(key, buf) {
   ttsCacheBytes += buf.length;
 }
 
+/* ---------- server TTS: Edge neural (free) -> Google free -> key ----------
+   agentrouter does not serve gpt-4o-mini-tts/tts-1 (502 in production),
+   and browser TTS on Android WebView often never starts, so the nebula
+   went silent. Chain now:
+   1. Microsoft Edge read-aloud neural TTS, no key, lively young-male
+      voice per language (zh-CN-YunxiNeural). Hand-rolled WebSocket
+      client (https upgrade + masked frames) — still zero dependencies.
+      Note: some datacenter IPs get 403 from Microsoft; that is exactly
+      why tier 2 exists. Sec-MS-GEC version floor rises over time;
+      bump EDGE_CHROMIUM (env) if handshakes start 403ing everywhere.
+   2. Google Translate TTS (free, keyless) — voice is not young-male,
+      but speaking beats silence.
+   3. Owner key OpenAI-compatible /audio/speech if configured.
+   Browser TTS remains the frontend's last resort. */
+const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+const EDGE_VOICES = {
+  zh: "zh-CN-YunxiNeural", en: "en-US-AndrewNeural", ja: "ja-JP-KeitaNeural",
+  ko: "ko-KR-InJoonNeural", es: "es-ES-AlvaroNeural", fr: "fr-FR-RemyNeural",
+  de: "de-DE-FlorianNeural", pt: "pt-BR-AntonioNeural",
+};
+function edgeGec() {
+  let ticks = Math.floor(Date.now() / 1000) + 11644473600;
+  ticks -= ticks % 300;
+  return crypto.createHash("sha256")
+    .update(String(ticks * 10000000) + EDGE_TOKEN).digest("hex").toUpperCase();
+}
+function wsFrame(payload, op) {
+  const d = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
+  const mask = crypto.randomBytes(4);
+  let h;
+  if (d.length < 126) { h = Buffer.alloc(2); h[1] = 0x80 | d.length; }
+  else if (d.length < 65536) { h = Buffer.alloc(4); h[1] = 0x80 | 126; h.writeUInt16BE(d.length, 2); }
+  else { h = Buffer.alloc(10); h[1] = 0x80 | 127; h.writeBigUInt64BE(BigInt(d.length), 2); }
+  h[0] = 0x80 | (op || 1);
+  const m = Buffer.from(d);
+  for (let i = 0; i < m.length; i++) m[i] ^= mask[i % 4];
+  return Buffer.concat([h, mask, m]);
+}
+function xmlEscape(t) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function edgeTts(text, langKey) {
+  return new Promise((resolve, reject) => {
+    const voice = process.env.EDGE_TTS_VOICE || EDGE_VOICES[langKey] || EDGE_VOICES.zh;
+    const chromium = process.env.EDGE_CHROMIUM || "143.0.3650.75";
+    const major = chromium.split(".")[0];
+    const id = crypto.randomUUID().replace(/-/g, "");
+    const reqPath = "/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + EDGE_TOKEN +
+      "&Sec-MS-GEC=" + edgeGec() + "&Sec-MS-GEC-Version=1-" + chromium + "&ConnectionId=" + id;
+    const req = https.request({
+      host: "speech.platform.bing.com", path: reqPath, timeout: 6000,
+      headers: {
+        Connection: "Upgrade", Upgrade: "websocket",
+        "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": crypto.randomBytes(16).toString("base64"),
+        Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + major + ".0.0.0 Safari/537.36 Edg/" + major + ".0.0.0",
+        "Accept-Encoding": "gzip, deflate, br, zstd",
+        "Accept-Language": "en-US,en;q=0.9",
+        Pragma: "no-cache", "Cache-Control": "no-cache",
+        Cookie: "MUID=" + crypto.randomBytes(16).toString("hex").toUpperCase(),
+      },
+    });
+    let settled = false;
+    const fail = (e) => { if (!settled) { settled = true; req.destroy(); reject(e); } };
+    req.on("timeout", () => fail(new Error("edge tts timeout")));
+    req.on("error", fail);
+    req.on("response", (res) => { res.resume(); fail(new Error("edge tts status " + res.statusCode)); });
+    req.on("upgrade", (res, sock) => {
+      const timer = setTimeout(() => { sock.destroy(); fail(new Error("edge tts timeout")); }, 20000);
+      const ts = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+      sock.write(wsFrame("X-Timestamp:" + ts + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
+        '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}'));
+      const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" +
+        voice.slice(0, 5) + "'><voice name='" + voice +
+        "'><prosody pitch='+8%' rate='+8%' volume='+0%'>" + xmlEscape(text) + "</prosody></voice></speak>";
+      sock.write(wsFrame("X-RequestId:" + id + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + ts + "\r\nPath:ssml\r\n\r\n" + ssml));
+      let buf = Buffer.alloc(0);
+      const chunks = [];
+      let frag = null, fragOp = 0;
+      sock.on("error", (e) => { clearTimeout(timer); fail(e); });
+      sock.on("data", (d) => {
+        buf = Buffer.concat([buf, d]);
+        while (buf.length >= 2) {
+          const fin = buf[0] & 0x80, op = buf[0] & 0x0f;
+          let len = buf[1] & 0x7f, off = 2;
+          if (len === 126) { if (buf.length < 4) break; len = buf.readUInt16BE(2); off = 4; }
+          else if (len === 127) { if (buf.length < 10) break; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+          if (buf.length < off + len) break;
+          let payload = buf.slice(off, off + len);
+          buf = buf.slice(off + len);
+          if (op === 9) { sock.write(wsFrame(payload, 10)); continue; }
+          if (op === 8) continue;
+          if (op !== 0) { fragOp = op; frag = [payload]; }
+          else if (frag) frag.push(payload);
+          if (!fin) continue;
+          payload = Buffer.concat(frag || [payload]);
+          const curOp = fragOp; frag = null;
+          if (curOp === 1) {
+            if (payload.toString().includes("Path:turn.end")) {
+              clearTimeout(timer);
+              const audio = Buffer.concat(chunks);
+              sock.end();
+              if (!settled) {
+                settled = true;
+                if (audio.length > 1000) resolve(audio);
+                else reject(new Error("edge tts empty"));
+              }
+            }
+          } else if (curOp === 2 && payload.length > 2) {
+            const hlen = payload.readUInt16BE(0);
+            if (payload.slice(2, 2 + hlen).toString().includes("Path:audio"))
+              chunks.push(payload.slice(2 + hlen));
+          }
+        }
+      });
+    });
+    req.end();
+  });
+}
+async function googleTts(text, langKey) {
+  const tl = { zh: "zh-CN", en: "en", ja: "ja", ko: "ko", es: "es", fr: "fr", de: "de", pt: "pt" }[langKey] || "zh-CN";
+  const parts = [];
+  let rest = text;
+  while (rest.length > 180) {
+    let cut = rest.lastIndexOf("。", 180);
+    if (cut < 60) cut = rest.lastIndexOf("，", 180);
+    if (cut < 60) cut = 179;
+    parts.push(rest.slice(0, cut + 1)); rest = rest.slice(cut + 1);
+  }
+  if (rest) parts.push(rest);
+  const bufs = [];
+  for (const part of parts) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const resp = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+        tl + "&q=" + encodeURIComponent(part), {
+        signal: ctrl.signal,
+        headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" },
+      });
+      if (!resp.ok) throw new Error("google tts status " + resp.status);
+      bufs.push(Buffer.from(await resp.arrayBuffer()));
+    } finally { clearTimeout(timer); }
+  }
+  const audio = Buffer.concat(bufs);
+  if (audio.length < 1000) throw new Error("google tts empty");
+  return audio;
+}
+async function serverTts(text, langKey) {
+  const errors = [];
+  if (process.env.EDGE_TTS !== "0") {
+    try { return { buf: await edgeTts(text, langKey), engine: "edge" }; }
+    catch (e) { errors.push("edge: " + e.message); }
+  }
+  if (process.env.GOOGLE_TTS !== "0") {
+    try { return { buf: await googleTts(text, langKey), engine: "google" }; }
+    catch (e) { errors.push("google: " + e.message); }
+  }
+  if (process.env.LLM_API_KEY) {
+    const base = (process.env.TTS_BASE_URL || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+    const models = process.env.TTS_MODEL ? [process.env.TTS_MODEL] : ["gpt-4o-mini-tts", "tts-1"];
+    for (const model of models) {
+      try {
+        const payload = { model, voice: process.env.TTS_VOICE || "echo", input: text, response_format: "mp3", speed: 1.05 };
+        if (model.includes("gpt-4o"))
+          payload.instructions = "Speak as a lively, cheerful young man in his early twenties: bright, warm, energetic, natural Mandarin. Not deep, not mechanical, not an announcer.";
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 30000);
+        const resp = await fetch(base + "/audio/speech", {
+          method: "POST", signal: ctrl.signal,
+          headers: { "content-type": "application/json", authorization: "Bearer " + process.env.LLM_API_KEY },
+          body: JSON.stringify(payload) });
+        clearTimeout(timer);
+        if (!resp.ok) throw new Error("key tts status " + resp.status);
+        const buf = Buffer.from(await resp.arrayBuffer());
+        if (buf.length < 1000) throw new Error("key tts empty");
+        return { buf, engine: "key" };
+      } catch (e) { errors.push(model + ": " + e.message); }
+    }
+  }
+  throw new Error(errors.join("; ") || "no tts engine");
+}
+
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   try {
@@ -604,7 +793,8 @@ const server = http.createServer(async (req, res) => {
         freeFallback: process.env.LLM_FREE_FALLBACK !== "0",
         freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
         sttConfigured: !!process.env.LLM_API_KEY, sttModel: process.env.STT_MODEL || "whisper-1",
-        ttsConfigured: !!process.env.LLM_API_KEY, ttsVoice: process.env.TTS_VOICE || "echo",
+        ttsConfigured: true, ttsEngine: "edge-yunxi>google>key",
+        ttsVoice: process.env.EDGE_TTS_VOICE || EDGE_VOICES.zh,
         ttsModel: process.env.TTS_MODEL || "gpt-4o-mini-tts",
         usageToday: { ...globalCount },
         limits: { respondPerMin: LIMITS.respondPerMin, respondPerDay: LIMITS.respondPerDay,
@@ -694,44 +884,27 @@ const server = http.createServer(async (req, res) => {
       let args = {}; try { args = JSON.parse(body) || {}; } catch (e) {}
       const text = String(args.text || "").trim().slice(0, 240);
       if (!text) return sendJson(res, 400, { error: "text required" });
-      const cacheKey = (process.env.TTS_VOICE || "echo") + "|" + text;
+      const langKey = inferLanguage({ utterance: text, language: args.language })
+        .toLowerCase().split("-")[0];
+      const cacheKey = langKey + "|" + text;
       const cached = ttsCacheGet(cacheKey);
       if (cached) {
         res.writeHead(200, { "content-type": "audio/mpeg", "content-length": cached.length, "cache-control": "no-store" });
         return res.end(cached);
       }
-      if (!process.env.LLM_API_KEY)
-        return sendJson(res, 501, { error: "tts not configured" });
       const gate = guard(ip, "tts");
       if (!gate.ok) return tooMany(res, gate.retryAfter);
       const release = acquire(ip);
       if (!release) return tooMany(res, 5);
       try {
-      const base = (process.env.TTS_BASE_URL || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-      const models = process.env.TTS_MODEL ? [process.env.TTS_MODEL] : ["gpt-4o-mini-tts", "tts-1"];
-      const voice = process.env.TTS_VOICE || "echo";
-      let lastErr = null;
-      for (const model of models) {
-        try {
-          const payload = { model, voice, input: text, response_format: "mp3", speed: 1.05 };
-          if (model.includes("gpt-4o"))
-            payload.instructions = "Speak as a lively, cheerful young man in his early twenties: bright, warm, energetic, natural Mandarin. Not deep, not mechanical, not an announcer.";
-          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 30000);
-          const resp = await fetch(base + "/audio/speech", {
-            method: "POST", signal: ctrl.signal,
-            headers: { "content-type": "application/json", authorization: "Bearer " + process.env.LLM_API_KEY },
-            body: JSON.stringify(payload) });
-          clearTimeout(timer);
-          if (!resp.ok) throw new Error("tts status " + resp.status);
-          const buf = Buffer.from(await resp.arrayBuffer());
-          if (buf.length < 1000) throw new Error("tts empty");
-          ttsCachePut(cacheKey, buf);
-          res.writeHead(200, { "content-type": "audio/mpeg", "content-length": buf.length, "cache-control": "no-store" });
-          return res.end(buf);
-        } catch (e) { lastErr = e; }
-      }
-      console.error("tts failed:", lastErr && lastErr.message);
-      return sendJson(res, 502, { error: "tts failed" });
+        const { buf, engine } = await serverTts(text, langKey);
+        ttsCachePut(cacheKey, buf);
+        res.writeHead(200, { "content-type": "audio/mpeg", "content-length": buf.length,
+          "cache-control": "no-store", "x-tts-engine": engine });
+        return res.end(buf);
+      } catch (e) {
+        console.error("tts failed:", e.message);
+        return sendJson(res, 502, { error: "tts failed" });
       } finally { release(); }
     }
     if (u.pathname === "/api/respond" && req.method === "POST") {
@@ -787,7 +960,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(404, { "content-type": "text/plain" });
       return res.end("not found");
     }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    const headers = { "content-type": "text/html; charset=utf-8",
+      "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+      "cache-control": "no-cache" };
+    if (/\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+      headers["content-encoding"] = "gzip";
+      headers["content-length"] = htmlGzip.length;
+      res.writeHead(200, headers);
+      return res.end(htmlGzip);
+    }
+    headers["content-length"] = html.length;
+    res.writeHead(200, headers);
     res.end(html);
   } catch (e) {
     if (!res.headersSent) sendJson(res, 500, { error: "server error" });
