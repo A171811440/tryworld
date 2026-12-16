@@ -337,11 +337,11 @@ function buildMessages(args) {
       : "",
   ].filter(Boolean).join("\n\n");
   const messages = [{ role: "system", content: system }];
-  const history = Array.isArray(args.history) ? args.history.slice(-12) : [];
+  const history = Array.isArray(args.history) ? args.history.slice(-8) : [];
   for (const h of history) {
     const text = h.text === "__VOICE_ONLY__"
       ? "(spoke aloud; words not transcribed)"
-      : String(h.text || "").slice(0, 600);
+      : String(h.text || "").slice(0, 300);
     if (!text.trim()) continue;
     messages.push({ role: h.role === "visitor" ? "user" : "assistant", content: text });
   }
@@ -349,7 +349,7 @@ function buildMessages(args) {
     role: "user",
     content: voiceOnly
       ? "The visitor just spoke aloud, but this browser could not transcribe their words. You heard their voice and its emotion only. Acknowledge that you heard them, respond warmly to the emotion, do not pretend to know what they said, and gently invite them to keep talking. Vary your wording from any earlier such reply."
-      : String(args.utterance || "").slice(0, 1000),
+      : String(args.utterance || "").slice(0, 500),
   });
   return messages;
 }
@@ -363,7 +363,7 @@ async function callChatModel({ base, model, apiKey, messages, timeoutMs }) {
       method: "POST",
       signal: ctrl.signal,
       headers,
-      body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 700 }),
+      body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: envInt("LLM_MAX_TOKENS", 350, 64, 1000) }),
     });
     if (!resp.ok) throw new Error("llm status " + resp.status);
     const data = await resp.json();
@@ -395,9 +395,9 @@ function parseModelReply(content, args, engine) {
   const fallback = ruleReply(args);
   return { reply: cleaned.slice(0, 600), mood: fallback.mood, thing: fallback.thing, engine };
 }
-function llmProviders() {
+function llmProviders(tier) {
   const providers = [];
-  if (process.env.LLM_API_KEY) {
+  if (tier !== "free" && process.env.LLM_API_KEY) {
     providers.push({
       engine: "llm-key",
       base: process.env.LLM_BASE_URL || "https://api.openai.com/v1",
@@ -417,10 +417,11 @@ function llmProviders() {
   }
   return providers;
 }
-async function llmReply(args) {
+async function llmReply(args, tier) {
+  if (tier === "rules") return { ...ruleReply(args), engine: "rules-limited" };
   const messages = buildMessages(args);
   let lastError = null;
-  for (const provider of llmProviders()) {
+  for (const provider of llmProviders(tier)) {
     try {
       const content = await callChatModel({ ...provider, messages });
       const parsed = parseModelReply(content, args, provider.engine);
@@ -435,15 +436,156 @@ async function llmReply(args) {
   return ruleReply(args);
 }
 
-/* Basic per-IP cap so a configured LLM key cannot be drained by a loop. */
-const respondHits = new Map();
-function respondAllowed(ip) {
+/* ---------- anti-abuse: protect the owner's paid API quota ----------
+   Public site + owner key = anyone can try to drain it. Defence in depth:
+   per-IP minute/day caps per endpoint, a global daily budget, input and
+   output token caps, concurrency caps, escalating bans for repeat
+   flooding, and graceful degradation instead of silence:
+     respond over per-IP daily  -> keyless free model
+     respond flooding / global budget spent / banned -> rule replies
+     tts/stt over limit -> 429 (frontend falls back to browser voice /
+     voice-emotion reply, so the visitor is never stranded)
+   All thresholds env-tunable; state is in-memory (Render restart resets
+   counters, which only ever loosens limits briefly). Day = Beijing date.
+   NOTE: also set a spend cap on the key itself at the provider if the
+   公益站 supports it — server limits cannot stop a leaked key. */
+function envInt(name, def, lo, hi) {
+  const n = parseInt(process.env[name] || "", 10);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
+}
+const LIMITS = {
+  respondPerMin: envInt("LIMIT_RESPOND_PER_MIN", 12, 1, 600),
+  respondPerDay: envInt("LIMIT_RESPOND_PER_DAY", 200, 1, 100000),
+  ttsPerMin: envInt("LIMIT_TTS_PER_MIN", 15, 1, 600),
+  ttsPerDay: envInt("LIMIT_TTS_PER_DAY", 300, 1, 100000),
+  sttPerMin: envInt("LIMIT_STT_PER_MIN", 10, 1, 600),
+  sttPerDay: envInt("LIMIT_STT_PER_DAY", 150, 1, 100000),
+  globalRespondPerDay: envInt("LIMIT_GLOBAL_RESPOND_PER_DAY", 1500, 1, 1000000),
+  globalTtsPerDay: envInt("LIMIT_GLOBAL_TTS_PER_DAY", 1500, 1, 1000000),
+  globalSttPerDay: envInt("LIMIT_GLOBAL_STT_PER_DAY", 800, 1, 1000000),
+  globalPerMin: envInt("LIMIT_GLOBAL_PER_MIN", 90, 1, 10000),
+  ipInflight: envInt("LIMIT_IP_INFLIGHT", 2, 1, 50),
+  globalInflight: envInt("LIMIT_GLOBAL_INFLIGHT", 24, 1, 500),
+  banStrikes: envInt("LIMIT_BAN_STRIKES", 5, 2, 100),
+};
+const KIND = {
+  respond: { perMin: LIMITS.respondPerMin, perDay: LIMITS.respondPerDay, globalDay: LIMITS.globalRespondPerDay },
+  tts: { perMin: LIMITS.ttsPerMin, perDay: LIMITS.ttsPerDay, globalDay: LIMITS.globalTtsPerDay },
+  stt: { perMin: LIMITS.sttPerMin, perDay: LIMITS.sttPerDay, globalDay: LIMITS.globalSttPerDay },
+};
+function beijingDay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
+}
+const ipState = new Map(); // ip -> {day, min:{kind:[ts]}, dayCount:{kind:n}, strikes:[ts], bannedUntil, banLevel, inflight}
+let globalDay = beijingDay();
+const globalCount = { respond: 0, tts: 0, stt: 0 };
+let globalMin = []; // timestamps of all paid-endpoint calls
+let globalInflight = 0;
+function stateFor(ip) {
+  const day = beijingDay();
+  if (day !== globalDay) { globalDay = day; globalCount.respond = globalCount.tts = globalCount.stt = 0; }
+  let st = ipState.get(ip);
+  if (!st) {
+    st = { day, min: { respond: [], tts: [], stt: [], misc: [] },
+           dayCount: { respond: 0, tts: 0, stt: 0 },
+           strikes: [], bannedUntil: 0, banLevel: 0, inflight: 0 };
+    ipState.set(ip, st);
+    if (ipState.size > 20000) { // prune idle, unbanned entries only
+      const now = Date.now();
+      for (const [k, v] of ipState)
+        if (v.bannedUntil < now && !v.inflight && now - (v.min.respond.at(-1) || 0) > 3600000) ipState.delete(k);
+    }
+  }
+  if (st.day !== day) { st.day = day; st.dayCount = { respond: 0, tts: 0, stt: 0 }; }
+  return st;
+}
+function strike(st, now) {
+  st.strikes = st.strikes.filter((t) => now - t < 600000);
+  st.strikes.push(now);
+  if (st.strikes.length >= LIMITS.banStrikes) {
+    const mins = Math.min(1440, 30 * Math.pow(2, st.banLevel));
+    st.bannedUntil = now + mins * 60000;
+    st.banLevel = Math.min(6, st.banLevel + 1);
+    st.strikes = [];
+    console.error("tryworld: ip banned", mins, "min (level", st.banLevel, ")");
+  }
+}
+/* Returns {tier:"paid"|"free"|"rules"} for respond,
+   {ok:true} / {ok:false,retryAfter} for tts/stt. Counts the call when
+   it is allowed through to an upstream (paid or free). */
+function guard(ip, kind) {
   const now = Date.now();
-  const hits = (respondHits.get(ip) || []).filter((t) => now - t < 60000);
-  hits.push(now);
-  respondHits.set(ip, hits);
-  if (respondHits.size > 5000) respondHits.clear();
-  return hits.length <= 30;
+  const st = stateFor(ip);
+  const cfg = KIND[kind];
+  const degrade = (tier, retryAfter) =>
+    kind === "respond" ? { tier, retryAfter } : { ok: false, retryAfter };
+  if (st.bannedUntil > now)
+    return degrade("rules", Math.ceil((st.bannedUntil - now) / 1000));
+  globalMin = globalMin.filter((t) => now - t < 60000);
+  st.min[kind] = st.min[kind].filter((t) => now - t < 60000);
+  if (st.min[kind].length >= cfg.perMin) { strike(st, now); return degrade("rules", 60); }
+  if (globalMin.length >= LIMITS.globalPerMin) return degrade("rules", 60);
+  if (globalCount[kind] >= cfg.globalDay) return degrade("rules", 3600);
+  if (st.dayCount[kind] >= cfg.perDay) {
+    if (kind !== "respond") return { ok: false, retryAfter: 3600 };
+    /* Free-model tier still counts against minute/global-minute caps,
+       so it cannot be hammered either; only the paid daily budget is spared. */
+    st.min[kind].push(now); globalMin.push(now);
+    return { tier: "free", retryAfter: 3600 };
+  }
+  st.min[kind].push(now);
+  st.dayCount[kind]++;
+  globalMin.push(now);
+  globalCount[kind]++;
+  return kind === "respond" ? { tier: "paid" } : { ok: true };
+}
+function acquire(ip) {
+  const st = stateFor(ip);
+  if (st.inflight >= LIMITS.ipInflight || globalInflight >= LIMITS.globalInflight) return null;
+  st.inflight++; globalInflight++;
+  return () => { st.inflight--; globalInflight--; };
+}
+function clientIp(req) {
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const ip = /^[\d.]{7,15}$/.test(xff) || /^[0-9a-fA-F:]{2,45}$/.test(xff)
+    ? xff : (req.socket.remoteAddress || "?");
+  return ip.replace(/^::ffff:/, "");
+}
+/* Cross-site embedding would spend the owner's quota from other pages.
+   Browsers always send Origin on POST; absent Origin (curl) still gets
+   quota limits above. Mismatch = strike + 403. */
+function originOk(req, ip) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    if (new URL(origin).host === req.headers.host) return true;
+  } catch (e) { /* malformed origin */ }
+  strike(stateFor(ip), Date.now());
+  return false;
+}
+function tooMany(res, retryAfter) {
+  res.writeHead(429, { "content-type": "application/json; charset=utf-8",
+    "retry-after": String(retryAfter || 60) });
+  res.end(JSON.stringify({ error: "too many requests", retryAfter: retryAfter || 60 }));
+}
+/* TTS cache: welcome/repeat lines are identical for every visitor;
+   serving them from memory spends zero quota. Bounded LRU ~16MB. */
+const ttsCache = new Map();
+let ttsCacheBytes = 0;
+function ttsCacheGet(key) {
+  const buf = ttsCache.get(key);
+  if (buf) { ttsCache.delete(key); ttsCache.set(key, buf); }
+  return buf || null;
+}
+function ttsCachePut(key, buf) {
+  if (buf.length > 2 * 1024 * 1024) return;
+  while (ttsCacheBytes + buf.length > 16 * 1024 * 1024 && ttsCache.size) {
+    const k = ttsCache.keys().next().value;
+    ttsCacheBytes -= ttsCache.get(k).length;
+    ttsCache.delete(k);
+  }
+  ttsCache.set(key, buf);
+  ttsCacheBytes += buf.length;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -464,17 +606,26 @@ const server = http.createServer(async (req, res) => {
         sttConfigured: !!process.env.LLM_API_KEY, sttModel: process.env.STT_MODEL || "whisper-1",
         ttsConfigured: !!process.env.LLM_API_KEY, ttsVoice: process.env.TTS_VOICE || "echo",
         ttsModel: process.env.TTS_MODEL || "gpt-4o-mini-tts",
+        usageToday: { ...globalCount },
+        limits: { respondPerMin: LIMITS.respondPerMin, respondPerDay: LIMITS.respondPerDay,
+          ttsPerMin: LIMITS.ttsPerMin, ttsPerDay: LIMITS.ttsPerDay,
+          sttPerMin: LIMITS.sttPerMin, sttPerDay: LIMITS.sttPerDay,
+          globalRespondPerDay: LIMITS.globalRespondPerDay,
+          globalTtsPerDay: LIMITS.globalTtsPerDay,
+          globalSttPerDay: LIMITS.globalSttPerDay },
       });
     }
     if (u.pathname === "/api/visit") {
       const id = u.searchParams.get("id") || String(Math.random());
-      if (!seen.has(id)) { seen.add(id); visitors++; }
+      if (!seen.has(id)) { if (seen.size > 100000) seen.clear(); seen.add(id); visitors++; }
       return sendJson(res, 200, { visitors, uptime: Date.now() - start, emotions });
     }
     if (u.pathname === "/api/presence" && req.method === "POST") {
       const body = await readBody(req, 4096).catch(() => "");
       let args = {};
       try { args = JSON.parse(body) || {}; } catch (e) { /* defaults */ }
+      if (presence.size > 5000 && !presence.has(String(args.id || "").slice(0, 64)))
+        return sendJson(res, 429, { error: "too many requests" });
       const id = String(args.id || "").slice(0, 64) || "anon-" + Math.random();
       const region = String(args.region || "当前区域").slice(0, 32);
       const now = Date.now();
@@ -491,19 +642,23 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/api/emotion" && req.method === "POST") {
       const body = await readBody(req, 4096).catch(() => "");
       try {
-        const e = JSON.parse(body).emotion || "平静";
+        const e = ["calm","happy","tense","sad","excited","平静","开心","紧张","低落","兴奋"].includes(JSON.parse(body).emotion) ? JSON.parse(body).emotion : "平静";
         emotions[e] = (emotions[e] || 0) + 1;
       } catch (e) { /* ignore malformed */ }
       return sendJson(res, 200, { emotions });
     }
     if (u.pathname === "/api/transcribe" && req.method === "POST") {
-      const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
-      if (!respondAllowed(String(ip).split(",")[0].trim()))
-        return sendJson(res, 429, { error: "too many requests" });
+      const ip = clientIp(req);
+      if (!originOk(req, ip)) return sendJson(res, 403, { error: "forbidden origin" });
       if (!process.env.LLM_API_KEY)
         return sendJson(res, 501, { error: "stt not configured" });
+      const gate = guard(ip, "stt");
+      if (!gate.ok) return tooMany(res, gate.retryAfter);
+      const release = acquire(ip);
+      if (!release) return tooMany(res, 5);
+      try {
       const chunks = []; let size = 0;
-      for await (const c of req) { size += c.length; if (size > 8 * 1024 * 1024) return sendJson(res, 413, { error: "too large" }); chunks.push(c); }
+      for await (const c of req) { size += c.length; if (size > 2.5 * 1024 * 1024) { strike(stateFor(ip), Date.now()); return sendJson(res, 413, { error: "too large" }); } chunks.push(c); }
       const audio = Buffer.concat(chunks);
       if (audio.length < 1000) return sendJson(res, 400, { error: "audio too small" });
       const type = String(req.headers["content-type"] || "audio/webm").split(";")[0];
@@ -530,17 +685,28 @@ const server = http.createServer(async (req, res) => {
       }
       console.error("transcribe failed:", lastErr && lastErr.message);
       return sendJson(res, 502, { error: "transcribe failed" });
+      } finally { release(); }
     }
     if (u.pathname === "/api/tts" && req.method === "POST") {
-      const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
-      if (!respondAllowed(String(ip).split(",")[0].trim()))
-        return sendJson(res, 429, { error: "too many requests" });
-      if (!process.env.LLM_API_KEY)
-        return sendJson(res, 501, { error: "tts not configured" });
+      const ip = clientIp(req);
+      if (!originOk(req, ip)) return sendJson(res, 403, { error: "forbidden origin" });
       const body = await readBody(req, 4096).catch(() => "");
       let args = {}; try { args = JSON.parse(body) || {}; } catch (e) {}
-      const text = String(args.text || "").trim().slice(0, 300);
+      const text = String(args.text || "").trim().slice(0, 240);
       if (!text) return sendJson(res, 400, { error: "text required" });
+      const cacheKey = (process.env.TTS_VOICE || "echo") + "|" + text;
+      const cached = ttsCacheGet(cacheKey);
+      if (cached) {
+        res.writeHead(200, { "content-type": "audio/mpeg", "content-length": cached.length, "cache-control": "no-store" });
+        return res.end(cached);
+      }
+      if (!process.env.LLM_API_KEY)
+        return sendJson(res, 501, { error: "tts not configured" });
+      const gate = guard(ip, "tts");
+      if (!gate.ok) return tooMany(res, gate.retryAfter);
+      const release = acquire(ip);
+      if (!release) return tooMany(res, 5);
+      try {
       const base = (process.env.TTS_BASE_URL || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
       const models = process.env.TTS_MODEL ? [process.env.TTS_MODEL] : ["gpt-4o-mini-tts", "tts-1"];
       const voice = process.env.TTS_VOICE || "echo";
@@ -559,24 +725,31 @@ const server = http.createServer(async (req, res) => {
           if (!resp.ok) throw new Error("tts status " + resp.status);
           const buf = Buffer.from(await resp.arrayBuffer());
           if (buf.length < 1000) throw new Error("tts empty");
+          ttsCachePut(cacheKey, buf);
           res.writeHead(200, { "content-type": "audio/mpeg", "content-length": buf.length, "cache-control": "no-store" });
           return res.end(buf);
         } catch (e) { lastErr = e; }
       }
       console.error("tts failed:", lastErr && lastErr.message);
       return sendJson(res, 502, { error: "tts failed" });
+      } finally { release(); }
     }
     if (u.pathname === "/api/respond" && req.method === "POST") {
-      const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
-      if (!respondAllowed(String(ip).split(",")[0].trim()))
-        return sendJson(res, 429, { error: "too many requests" });
-      const body = await readBody(req, 32768).catch(() => "");
+      const ip = clientIp(req);
+      if (!originOk(req, ip)) return sendJson(res, 403, { error: "forbidden origin" });
+      const body = await readBody(req, 16384).catch(() => "");
       let args = {};
       try { args = JSON.parse(body) || {}; } catch (e) { /* defaults below */ }
       if (!args.utterance || typeof args.utterance !== "string")
         return sendJson(res, 400, { error: "utterance required" });
-      args.utterance = args.utterance.slice(0, 1000);
-      return sendJson(res, 200, await llmReply(args));
+      args.utterance = args.utterance.slice(0, 500);
+      if (Array.isArray(args.history)) args.history = args.history.slice(-8);
+      const gate = guard(ip, "respond");
+      if (gate.tier === "rules") return sendJson(res, 200, await llmReply(args, "rules"));
+      const release = acquire(ip);
+      if (!release) return sendJson(res, 200, await llmReply(args, "rules"));
+      try { return sendJson(res, 200, await llmReply(args, gate.tier)); }
+      finally { release(); }
     }
     if (u.pathname.startsWith("/assets/") && u.pathname.endsWith(".mp3")) {
       const file = path.join(publicDir, "assets", path.basename(u.pathname));
