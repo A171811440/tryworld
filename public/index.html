@@ -397,7 +397,13 @@ let cameraWanted=false,cameraOn=false,gateOpen=true,transitioning=false,entering
 let language=languageFromTimezone()||navigator.language||"zh-CN";
 const recogSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 let level=0,mood="calm",speaking=false,listening=false,busy=false;
-let ripples=[],freqData=null,analyser=null,micStream=null,recog=null,recogWanted=false;
+let ripples=[],freqData=null,analyser=null,micStream=null,camStream=null,recog=null,recogWanted=false;
+/* Microphone permission is requested at most once per explicit user action.
+   micDenied/recogDenied latch after a refusal so no watchdog, restart timer
+   or reply cycle can ever re-prompt; only an explicit retry tap clears them. */
+let micRequest=null,micGranted=false,micDenied=false,camDenied=false;
+let micPermState="unknown",recogDenied=false,recogActive=false,recogStartedOnce=false;
+let recogRestartTimer=null,recogErrorStreak=0,voiceStopped=false;
 let history=[],features={energy:0,centroid:0,variability:0,lastVoice:0,samples:0};
 let emotionShownAt=0,transitionStart=-100000,interim="",pendingUtterance="";
 let voicedMs=0,lastVoicedAt=0,lastSubmitAt=0,lastSpeakEnd=0,restartDelay=300;
@@ -463,6 +469,7 @@ function render(){
  $("deniedView").style.display=phase==="denied"?"":"none";
  $("gateView").style.display=phase==="denied"?"none":"";
  $("enterBtn").disabled=entering;
+ $("retryMic").disabled=entering;
  $("enterBtn").textContent=entering?"正在接入信号…":"进入我的世界 · 开启麦克风";
  $("camToggle").textContent="摄像头（可选，单独授权）："+(cameraWanted?"已同意开启":"不开启");
  $("camToggle").classList.toggle("on",cameraWanted);
@@ -850,14 +857,67 @@ function speak(text,onDone){
  else attempt();
 }
 
-/* ===== speech in: continuous=false + auto-restart ===== */
-function startRecognition(){
+/* ===== speech in: ask once, never re-prompt =====
+   Why it used to prompt repeatedly: recognition ran continuous=false and
+   onend auto-restarted it every ~300ms, and finishTurn() started it again
+   after every reply. In browsers where mic permission is "only this time"
+   (or an in-app WebView) every recog.start() shows the permission prompt
+   again, and a refusal was retried on the next reply cycle.
+   Now: recognition only auto-restarts when the Permissions API reports
+   "granted" (restart then cannot prompt). If permission is still "prompt"
+   after getUserMedia, recognition is skipped and the already-granted mic
+   stream drives voice/emotion replies instead. A not-allowed error latches
+   recogDenied: no timer, watchdog or reply will start it again; only the
+   visitor explicitly tapping 重新开启语音 clears the latch. */
+async function refreshMicPermState(){
+ try{
+  if(navigator.permissions&&navigator.permissions.query){
+   const st=await navigator.permissions.query({name:"microphone"});
+   micPermState=st.state;
+   st.onchange=()=>{micPermState=st.state};
+  }
+ }catch(e){micPermState="unknown"}
+ return micPermState;
+}
+function recogMayStart(userInitiated){
+ if(!recogSupported||voiceStopped)return false;
+ if(recogDenied&&!userInitiated)return false;
+ if(micPermState==="denied")return false;
+ /* Permission not persisted: starting recognition would prompt a second
+    time, so stay on the voice-only path with the live mic stream. */
+ if(micPermState==="prompt")return false;
+ /* Permissions API unavailable: one start per explicit enable, never an
+    automatic restart that could prompt again. */
+ if(micPermState==="unknown"&&recogStartedOnce&&!userInitiated)return false;
+ return true;
+}
+function scheduleRecogRestart(){
+ clearTimeout(recogRestartTimer);
+ /* Auto-restart only when it provably cannot show a prompt. */
+ if(micPermState!=="granted")return;
+ recogRestartTimer=setTimeout(()=>{
+  recogRestartTimer=null;
+  if(recogWanted&&!busy&&!voiceStopped)startRecognition(false);
+ },restartDelay);
+}
+function startRecognition(userInitiated){
  const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Ctor)return;
+ if(!Ctor||recogActive)return false;
+ if(userInitiated)recogDenied=false;
+ if(!recogMayStart(userInitiated)){
+  /* Voice-only fallback: mic stream is live, emotion replies continue. */
+  listening=!!micStream;
+  if(micPermState==="prompt"&&phase==="live")
+   setVoiceHint(isZh()?"麦克风已开启，我听你的声音和情绪回应；浏览器里选「始终允许」后可开启文字识别。"
+                      :"Microphone is on; I answer your voice and emotion. Choose always-allow in the browser to enable transcription.");
+  if(phase==="live"&&status!=="off")setStatus("listening");
+  return false;
+ }
  if(!recog){
   recog=new Ctor();
   recog.continuous=false;
   recog.interimResults=true;
+  recog.onstart=()=>{recogActive=true;listening=true;recogErrorStreak=0};
   recog.onresult=event=>{
    let inter="";
    for(let i=event.resultIndex;i<event.results.length;i++){
@@ -872,8 +932,6 @@ function startRecognition(){
    }
    if(inter){
     interim=inter;setHeard(inter);setVoiceHint("");
-    /* Interim result that never finalises: stop after a pause so onend
-       submits what was heard instead of losing the utterance. */
     clearTimeout(interimTimer);
     interimTimer=setTimeout(()=>{
      if(interim.trim().length>=2&&recogWanted&&!busy){
@@ -883,64 +941,75 @@ function startRecognition(){
    }
   };
   recog.onend=()=>{
-   listening=false;
+   recogActive=false;listening=false;
    clearTimeout(interimTimer);
    const pendingInterim=interim.trim();
-   if(pendingInterim.length>=2&&recogWanted&&!busy){
-    interim="";setHeard("");
+   interim="";
+   if(pendingInterim.length>=2&&recogWanted&&!busy&&!voiceStopped){
+    setHeard("");
     handleUtterance(pendingInterim);
     return;
    }
-   interim="";
-   if(recogWanted&&!busy){
-    setTimeout(()=>{
-     if(!recogWanted||busy)return;
-     try{recog.start();listening=true}catch(e){}
-    },restartDelay);
-   }
+   if(recogWanted&&!busy&&!voiceStopped)scheduleRecogRestart();
   };
   recog.onerror=event=>{
    if(event.error==="not-allowed"||event.error==="service-not-allowed"){
-    recogWanted=false;
-    setVoiceHint(isZh()?"语音识别权限被拒绝，我仍能听见你的声音和情绪并回应。"
-                       :"Speech recognition permission denied; I can still hear your voice and emotion.");
-   }else if(event.error==="network"){
-    restartDelay=1600;
-    setVoiceHint(isZh()?"语音识别网络不通，我先听你的声音和情绪回应你。"
-                       :"Recognition network is unreachable; I will answer your voice and emotion.");
-   }else if(event.error==="audio-capture"){
-    restartDelay=1200;
-    setVoiceHint(isZh()?"麦克风被占用，正在重试聆听。"
-                       :"Microphone busy; retrying listening.");
+    /* Refused/cancelled: latch off. Nothing retries this automatically. */
+    recogDenied=true;recogWanted=false;
+    clearTimeout(recogRestartTimer);recogRestartTimer=null;
+    setVoiceHint(isZh()?"语音识别权限未开启，我仍能听见你的声音和情绪并回应。想开启文字识别，点右上角重新开启语音。"
+                       :"Speech recognition is off; I can still hear your voice and emotion. Tap restart voice to enable transcription.");
+   }else if(event.error==="network"||event.error==="audio-capture"){
+    recogErrorStreak+=1;
+    restartDelay=Math.min(8000,1200*recogErrorStreak);
+    if(recogErrorStreak>=3){
+     recogWanted=false;
+     clearTimeout(recogRestartTimer);recogRestartTimer=null;
+     setVoiceHint(isZh()?"语音识别暂时不可用，我先听你的声音和情绪回应你。"
+                        :"Recognition is unavailable for now; I will answer your voice and emotion.");
+    }
    }
+   /* no-speech / aborted: onend decides, and only restarts if granted. */
   };
  }
  recog.lang=language;
- recogWanted=true;
- try{recog.start();listening=true}catch(e){listening=true}
+ recogWanted=true;recogStartedOnce=true;
+ try{recog.start();recogActive=true;listening=true}
+ catch(e){recogActive=false;listening=!!micStream}
  setStatus("listening");
+ return true;
 }
 function stopRecognition(){
  recogWanted=false;listening=false;
  clearTimeout(interimTimer);
- try{if(recog)recog.stop()}catch(e){}
+ clearTimeout(recogRestartTimer);recogRestartTimer=null;
+ try{if(recog&&recogActive)recog.abort()}catch(e){}
+ recogActive=false;
+}
+function stopTracks(){
+ if(micStream){micStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});micStream=null}
+ if(camStream){camStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});camStream=null}
+ const v=$("cam");v.srcObject=null;v.style.display="none";
+ cameraOn=false;micGranted=false;analyser=null;freqData=null;level=0;
 }
 function stopVoice(){
+ voiceStopped=true;
  stopRecognition();
- speaking=false;
+ speaking=false;busy=false;pendingUtterance="";
  if("speechSynthesis" in window)speechSynthesis.cancel();
  if(audioEl)audioEl.pause();
- 
+ stopTracks();
  setStatus("off");
- setSubtitle("语音已关闭。轻触星云，即可再次开启。");
+ setSubtitle("语音已关闭，麦克风已停止。点右上角「重新开启语音」可再次开启。");
 }
 function finishTurn(){
  const pending=pendingUtterance.trim();
  pendingUtterance="";
- if(pending&&status!=="off"){handleUtterance(pending);return}
- if(status==="off")return;
- if(recogSupported)startRecognition();
- else{listening=true;setStatus("listening")}
+ if(pending&&status!=="off"&&!voiceStopped){handleUtterance(pending);return}
+ if(status==="off"||voiceStopped)return;
+ /* Never (re)start recognition from a reply cycle if it was refused or
+    permission is not persisted; startRecognition enforces that. */
+ startRecognition(false);
 }
 
 /* ===== one conversational turn =====
@@ -1021,14 +1090,19 @@ async function handleUtterance(text){
  }
 }
 
-/* ===== entry: microphone (required), then camera (optional, only after
-   the microphone passed), language judged from location ===== */
-async function enter(){
- primeSpeech();
- entering=true;render();
- try{
-  micStream=await navigator.mediaDevices.getUserMedia({
+/* ===== entry: microphone requested once per explicit tap =====
+   requestMic() is the only getUserMedia(audio) call site. Concurrent taps
+   share one in-flight promise; a refusal latches micDenied and only the
+   explicit 再次开启麦克风 button (userInitiated) may ask again. */
+async function requestMic(userInitiated){
+ if(micStream&&micGranted)return micStream;
+ if(micRequest)return micRequest;
+ if(micDenied&&!userInitiated)throw new Error("mic-denied-latched");
+ if(userInitiated)micDenied=false;
+ micRequest=(async()=>{
+  const stream=await navigator.mediaDevices.getUserMedia({
    audio:{echoCancellation:true,noiseSuppression:true}});
+  micStream=stream;micGranted=true;voiceStopped=false;
   const Ctor=window.AudioContext||window.webkitAudioContext;
   if(Ctor){
    if(!audioCtx)audioCtx=new Ctor();
@@ -1039,18 +1113,48 @@ async function enter(){
    analyser.smoothingTimeConstant=0.72;
    source.connect(analyser);
   }
+  await refreshMicPermState();
+  return stream;
+ })();
+ try{return await micRequest}
+ catch(e){micDenied=true;micGranted=false;throw e}
+ finally{micRequest=null}
+}
+async function requestCameraOnce(){
+ if(camStream||camDenied)return;
+ try{
+  camStream=await navigator.mediaDevices.getUserMedia({video:true});
+  const v=$("cam");v.srcObject=camStream;v.style.display="block";
+  cameraOn=true;
+ }catch(e){camDenied=true;cameraOn=false}
+}
+async function resumeVoice(){
+ /* Explicit 重新开启语音 tap: the one place a fresh request is allowed
+    after 关闭语音 stopped the tracks. No greeting replay. */
+ if(entering)return;
+ entering=true;render();
+ try{
+  await requestMic(true);
+ }catch(e){
+  entering=false;gateOpen=true;setPhase("denied");render();return;
+ }
+ entering=false;gateOpen=false;
+ setSubtitle("");
+ startRecognition(true);
+ render();
+}
+async function enter(userInitiated){
+ if(entering||phase==="live")return;
+ primeSpeech();
+ entering=true;render();
+ try{
+  await requestMic(userInitiated);
  }catch(e){
   entering=false;gateOpen=true;
   setPhase("denied");
   return;
  }
- if(cameraWanted){
-  try{
-   const cam=await navigator.mediaDevices.getUserMedia({video:true});
-   const v=$("cam");v.srcObject=cam;v.style.display="block";
-   cameraOn=true;
-  }catch(e){cameraOn=false}
- }
+ if(cameraWanted)await requestCameraOnce();
  try{
   const coords=await new Promise(resolve=>{
    if(!("geolocation" in navigator))return resolve(null);
@@ -1105,6 +1209,7 @@ async function enter(){
                      :"This browser cannot transcribe words, but I hear your voice and emotion and will reply.");
  render();
  speak(greeting,()=>{
+  if(voiceStopped)return;
   if(!visitorName){
    awaitingName=true;nameAttempts=0;
    const ask=NAME_ASK[langKey()]||NAME_ASK.en;
@@ -1113,17 +1218,18 @@ async function enter(){
   }else finishTurn();
  });
 }
-$("enterBtn").onclick=()=>{enter()};
-$("retryMic").onclick=()=>{enter()};
+$("enterBtn").onclick=()=>{enter(true)};
+$("retryMic").onclick=()=>{enter(true)};
 $("camToggle").onclick=()=>{cameraWanted=!cameraWanted;render()};
 $("enterTop").onclick=()=>{
  if(phase!=="live"){gateOpen=true;render()}
- else if(status==="off"){setSubtitle("");startRecognition()}
+ else if(status==="off"){resumeVoice()}
  else stopVoice();
 };
 $("scene").addEventListener("pointerdown",()=>{
  addRipple(1);
- if(phase==="live"&&status==="off"){setSubtitle("");startRecognition()}
+ /* Tapping the nebula never re-requests the microphone; only the
+    explicit 重新开启语音 button does. */
 });
 if("speechSynthesis" in window){
  speechSynthesis.getVoices();
@@ -1192,6 +1298,7 @@ function heartbeatPresence(){
 heartbeatPresence();
 setInterval(heartbeatPresence,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)heartbeatPresence()});
+window.addEventListener("pagehide",()=>{stopRecognition();stopTracks()});
 loadProfile(); /* migrate old tw-name/tw-mood into tryworld-voiceprint early */
 render();
 </script>
