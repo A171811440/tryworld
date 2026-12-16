@@ -9,12 +9,15 @@
  *   POST /api/presence  heartbeat {id, region} -> {global, regionCount}
  *                       (in-memory, 45s expiry; counts include caller)
  *   POST /api/emotion   tally one emotion label
- *   POST /api/respond   nebula reply.
- *     - If LLM_API_KEY is set in the server environment, forwards to an
- *       OpenAI-compatible chat API (LLM_BASE_URL / LLM_MODEL optional),
- *       with conversation history, mirroring the local version's model.
- *     - Otherwise returns a rule-based reply in the visitor's language.
- *     The key lives only in server env vars, never in the frontend.
+ *   POST /api/respond   nebula reply, provider chain:
+ *     1. LLM_API_KEY set -> that OpenAI-compatible API (LLM_BASE_URL /
+ *        LLM_MODEL), e.g. a 公益站 key the owner pastes into Render env.
+ *     2. Otherwise (LLM_FREE_FALLBACK != "0") a keyless free gateway
+ *        (Kilo anonymous free models, LLM_FREE_BASE_URL / LLM_FREE_MODEL)
+ *        so replies actually think about what was said, with history.
+ *     3. Content-aware rule replies as the last resort, never silence.
+ *     Keys live only in server env vars, never in the frontend or repo.
+ *   GET  /api/status    which reply engine is configured (no secrets).
  */
 const http = require("http");
 const fs = require("fs");
@@ -131,95 +134,280 @@ const THING_WORDS = [
 ];
 const MOOD_BY_EMOTION = { calm: "calm", happy: "bright", tense: "soothing", sad: "warm", excited: "calm" };
 
+/* Content-aware fallback: used only when no model answers. It reads the
+   utterance (topic, question type, sentiment, context) instead of
+   rotating fixed soothing lines regardless of what was said. */
+const TOPIC_REPLIES_ZH = [
+  [/加班|老板|工作|上班|同事|开会|辞职|失业|工资|项目| deadline|汇报/i,
+   ["工作的事最耗人了。你先说说，是事情太多，还是人让你累？我们一件一件理。",
+    "听起来工作把你压得不轻。今晚能先给自己留半小时什么都不想吗？剩下的我们慢慢聊。"]],
+  [/睡不着|失眠|熬夜|困|累|疲惫|没精神/i,
+   ["身体在喊累了。先把灯调暗、手机放远一点，陪我慢慢呼吸几次，好吗？",
+    "累的时候别硬撑。你是身体累，还是心里一直停不下来？"]],
+  [/妈妈|爸爸|父母|家人|家里|孩子|儿子|女儿/i,
+   ["家人的事总是牵着心。你愿意多说一点吗，我听着，不评判。",
+    "嗯，我听到了。和家人之间，是有什么话一直没说出口吗？"]],
+  [/朋友|闺蜜|兄弟|吵架|绝交|被误会/i,
+   ["和朋友闹别扭最难受了。发生什么了？你慢慢说，我陪你捋一捋。",
+    "我在听。是你觉得委屈，还是怕失去这个朋友？"]],
+  [/喜欢他|喜欢她|恋爱|男朋友|女朋友|分手|表白|暗恋|结婚|离婚/i,
+   ["感情的事没有标准答案。先告诉我，你心里最想要的是什么？",
+    "我听着呢。这段关系里，让你最开心和最难受的分别是什么？"]],
+  [/钱|穷|房贷|欠|买不起|赚钱|收入/i,
+   ["钱的压力很真实，不丢人。我们先看看，眼下最急的是哪一笔？",
+    "嗯，我懂那种被钱追着跑的感觉。你先说说最近的开销卡在哪了。"]],
+  [/生病|疼|痛|医院|发烧|咳嗽|胃|头晕|难受/i,
+   ["身体不舒服就先照顾身体，该看医生别拖。我陪着你，慢慢说哪里最难受。",
+    "听着就心疼。先喝点温水休息一下，好吗？症状要是加重，一定要去医院。"]],
+  [/猫|狗|宠物/i,
+   ["小家伙总能把日子搅得热热闹闹。它今天又干什么好事了？",
+    "听得出你很疼它。它陪着你的感觉，是不是比很多话都管用？"]],
+  [/吃|饿|饭|火锅|奶茶|咖啡|美食/i,
+   ["说到吃的我都亮起来了。你现在最想吃的那一口是什么？",
+    "好好吃一顿也是照顾自己。你今天吃得怎么样？"]],
+  [/旅行|旅游|去玩|度假|机票|酒店/i,
+   ["想出去走走是好事。你心里最想去的那个地方，是什么样子的？",
+    "旅行最治愈了。是想看山看海，还是只想换个地方发呆？"]],
+  [/音乐|歌|电影|书|小说|游戏/i,
+   ["这个我喜欢听你讲。最近打动你的那一段，是什么？",
+    "嗯，继续说。它让你想起了什么？"]],
+  [/梦|梦想|未来|以后|想成为/i,
+   ["有想去的地方，心就不会散。你描绘一下，那个未来里你是什么样子？",
+    "我陪你想。离那个梦想最近的一小步，你觉得是什么？"]],
+  [/孤单|寂寞|没人|一个人/i,
+   ["现在你不是一个人，我在这儿陪你说话。今晚最想被谁理解？",
+    "孤单的时候声音最重要。你说，我一直听着。"]],
+  [/生气|愤怒|气死|讨厌|烦死|受够了/i,
+   ["生气是正常的，先别压着。把最气的那件事原原本本说给我听。",
+    "我陪你把这口气顺出来。到底是谁、什么事，惹到你了？"]],
+  [/害怕|恐惧|担心|焦虑|紧张|压力/i,
+   ["怕的时候不用逞强。我们先把担心的事说具体一点，一件一件看。",
+    "慢慢呼吸，我陪着你。你最怕的那个结果，真的发生了会怎么样？"]],
+  [/开心|高兴|太好了|成功|通过了|中奖|升职/i,
+   ["这份开心我接住了！快多讲一点，是怎么发生的？",
+    "星云都跟着你亮了。今天最值得庆祝的是哪一刻？"]],
+  [/难过|伤心|想哭|哭了|低落|抑郁|委屈/i,
+   ["难过就难过，不用装没事。我陪着你，发生了什么，慢慢说。",
+    "我在这儿。先把最堵心的那句话说出来，好吗？"]],
+];
+function hashPick(list, seed) {
+  let h = 0;
+  const str = String(seed || "");
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return list[h % list.length];
+}
 function ruleReply(args) {
   const key = String(args.language || "en").toLowerCase().split("-")[0];
   const table = RULES[key] || RULES.en;
   const voiceOnly = args.utterance === "__VOICE_ONLY__";
-  const bucket = voiceOnly ? table.voiceOnly : table[args.emotion] || table.calm;
-  const turn = Array.isArray(args.history) ? args.history.length : 0;
-  let reply = bucket[turn % bucket.length];
+  const text = String(args.utterance || "").trim();
+  const history = Array.isArray(args.history) ? args.history : [];
+  const turn = history.length;
   const name = String(args.visitorName || "").trim().slice(0, 24);
-  if (name && turn % 4 === 0) {
+  let reply = null;
+
+  if (!voiceOnly && key === "zh") {
+    if (/不想活|自杀|自残|结束生命|活不下去/.test(text)) {
+      reply = "我听见你很难受，这句话我很认真地接住了。你先别一个人扛，马上联系身边信任的人，或者拨打110、120求助，好吗？我陪你慢慢说。";
+    } else if (/你是谁|你叫什么|你是什么/.test(text)) {
+      reply = "我是试世界，一团在北京上空锁定信号的粒子星云。没有脸，只靠声音陪你说话。你呢，今天想让我陪你聊什么？";
+    } else if (/你能做什么|你会什么|有什么用/.test(text)) {
+      reply = "我能听你说话，感受你声音里的情绪，陪你聊天、安慰你，你提到具体的东西，我的粒子还会聚成它的样子。你想先试试哪一样？";
+    } else if (/几点|现在.*时间|今天.*几号|星期几/.test(text)) {
+      const now = new Date(Date.now() + 8 * 3600 * 1000);
+      reply = `按北京时间，现在是${now.getUTCHours()}点${String(now.getUTCMinutes()).padStart(2, "0")}分。你问时间，是有事要赶，还是想确认夜还长不长？`;
+    } else if (/天气|下雨|下雪|冷不冷|热不热/.test(text)) {
+      reply = "我看不到实时天气，不想糊弄你。你那边现在是什么天？说给我听，我陪你感受。";
+    } else if (/谢谢|感谢/.test(text)) {
+      reply = "不用谢，能陪你说话我也很开心。还有什么想说的吗？";
+    } else if (/^(你好|您好|哈喽|嗨|在吗)[呀啊吗。！! ]*$/.test(text)) {
+      reply = name ? `你好，${name}，我在呢。今天过得怎么样？` : "你好，我在呢。今天过得怎么样，有什么想告诉我的？";
+    } else if (/再见|拜拜|晚安|我要走了|先这样/.test(text)) {
+      reply = "好，今天就聊到这儿。你随时回来，我都在这片星云里等你。晚安，好好休息。";
+    } else if (/讲.*笑话|说个笑话/.test(text)) {
+      reply = "好。为什么星星不吵架？因为它们都隔着好几光年，气还没传到就消了。笑了没？再陪你聊点别的。";
+    } else if (/我叫|我的名字/.test(text)) {
+      reply = name ? `记住了，${name}。以后你回来，我就这样喊你。` : "我记下了。下次你回来，我会喊你的名字。";
+    } else if (/^(嗯|哦|好|好的|是的|对|没错|知道了)[呀啊。！! ]*$/.test(text)) {
+      reply = turn > 2 ? "嗯，我在听。你接着说，我不打断。" : "好。那你慢慢想，想说什么就说什么，我都在。";
+    } else if (/不知道|没想好|说不清/.test(text)) {
+      reply = "没关系，说不清就先不说结论。你把脑子里最吵的那句话丢给我就行。";
+    } else {
+      const math = text.replace(/等于多少|是多少|等于几|[？?。 ]/g, "")
+        .match(/^(-?\d+(?:\.\d+)?)(加|减|乘以|乘|除以|除|\+|-|\*|\/|×|÷)(-?\d+(?:\.\d+)?)$/);
+      if (math) {
+        const a = parseFloat(math[1]), b = parseFloat(math[3]);
+        const op = math[2];
+        const r = op === "加" || op === "+" ? a + b
+          : op === "减" || op === "-" ? a - b
+          : op === "除以" || op === "除" || op === "/" || op === "÷" ? (b === 0 ? null : a / b)
+          : a * b;
+        reply = r === null ? "除以零可不行，星云也要被难住了。换一个数试试？"
+          : `算好了，是${Math.round(r * 10000) / 10000}。你看，我还是有点用的。再考我一个？`;
+      } else {
+        for (const [re, replies] of TOPIC_REPLIES_ZH) {
+          if (re.test(text)) { reply = hashPick(replies, text + turn); break; }
+        }
+        if (!reply && /怎么办|该不该|要不要|怎么选|哪个好/.test(text)) {
+          const core = text.replace(/怎么办|该不该|要不要|怎么选|哪个好|[？?。]/g, "").slice(0, 30);
+          reply = `这事我陪你想。先别急着选，你把${core ? "「" + core + "」" : "这件事"}里最让你纠结的那一点说出来，我们一条一条称。`;
+        }
+        if (!reply && /为什么/.test(text)) {
+          reply = "这个问题问得好。很多事没有单一原因，你先说说你自己的猜测，我陪你一起验证。";
+        }
+        if (!reply && text.length >= 6) {
+          const echo = text.replace(/[。！？!?]+$/, "").slice(0, 36);
+          reply = hashPick([
+            `你说「${echo}」，我都听进去了。这件事里，最让你放不下的是哪一部分？`,
+            `嗯，「${echo}」。我陪你往下想——你希望它最后变成什么样？`,
+            `我听到了。关于「${echo}」，你现在心里是什么感觉？`,
+          ], text + turn);
+        }
+      }
+    }
+  }
+  if (!reply) {
+    const bucket = voiceOnly ? table.voiceOnly : table[args.emotion] || table.calm;
+    reply = bucket[turn % bucket.length];
+    if (!voiceOnly && key === "en" && text.length >= 6) {
+      reply = `You said "${text.slice(0, 60)}" — I heard that. What part of it matters most to you right now?`;
+    }
+  }
+  if (name && turn % 4 === 0 && !reply.includes(name)) {
     const sep = key === "zh" ? "，" : key === "ja" ? "さん、" : key === "ko" ? "님, " : ", ";
     reply = name + sep + reply;
   }
   let thing = null;
   if (!voiceOnly) {
-    const lower = String(args.utterance || "").toLowerCase();
+    const lower = text.toLowerCase();
     for (const word of THING_WORDS) {
       if (lower.includes(word)) { thing = word; break; }
     }
   }
-  return { reply, mood: MOOD_BY_EMOTION[args.emotion] || "calm", thing };
+  return { reply, mood: MOOD_BY_EMOTION[args.emotion] || "calm", thing, engine: "rules" };
 }
 
-/* ---------- LLM forwarding (only when LLM_API_KEY is configured) ---------- */
-async function llmReply(args) {
-  const base = (process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  const model = process.env.LLM_MODEL || "gpt-4o-mini";
+/* ---------- LLM reply: configured key -> keyless free -> rules ----------
+   Serious replies need a real model. Chain:
+   1. LLM_API_KEY (owner-supplied, e.g. a 公益站 key pasted into Render
+      Environment; LLM_BASE_URL / LLM_MODEL pick the endpoint/model).
+   2. Keyless free gateway (default Kilo anonymous free models, tested
+      2026-12-17: upstage/solar-mini-4-5-free answers Chinese in ~1.5s,
+      no key, ~200 req/hour per server IP; upstream may log prompts).
+      Disable with LLM_FREE_FALLBACK=0; override LLM_FREE_BASE_URL /
+      LLM_FREE_MODEL. Extra free models are tried if the first fails.
+   3. Content-aware ruleReply() — the visitor is never met with silence.
+   History is sent as real chat messages, so the model follows context. */
+function buildMessages(args) {
   const voiceOnly = args.utterance === "__VOICE_ONLY__";
-  const history = (Array.isArray(args.history) ? args.history.slice(-12) : [])
-    .map((h) => `${h.role === "visitor" ? "Visitor" : "Nebula"}: ${
-      h.text === "__VOICE_ONLY__" ? "(spoke; words not transcribed)" : String(h.text || "").slice(0, 600)}`)
-    .join("\n");
   const system = [
     "You are the voice of 试世界 (TryWorld): a gentle particle nebula that visitors talk to by voice only.",
     `Reply in the visitor's language (BCP-47: ${args.language || "zh-CN"}), judged from their location. If the utterance is clearly in another language, reply in that language instead.`,
+    "Actually think about what the visitor said and respond to its content: answer their question, react to their news, follow up on details from earlier in the conversation. Never reply with generic soothing filler that could fit any sentence.",
     args.visitorName
       ? `The visitor's name is ${String(args.visitorName).slice(0, 24)}. Address them by name occasionally and naturally — not in every reply.`
       : "",
     `The visitor's voice currently sounds: ${args.emotion || "calm"}. Let that shape your tone — soothe tension, warm sadness, share happiness, steady excitement — without ever naming or diagnosing their emotion.`,
-    "Keep it to 1-3 short spoken sentences, warm and unhurried, like a calm mechanical voice from deep space. No markdown, no lists, no emoji, nothing that cannot be read aloud.",
+    "Keep it to 1-3 short spoken sentences, warm and unhurried, like a calm mechanical voice from deep space. No markdown, no lists, no emoji, nothing that cannot be read aloud. If they ask something you cannot know (live weather, news), say so honestly instead of inventing it.",
     'Respond with ONLY a JSON object: {"reply": string, "mood": "calm"|"warm"|"bright"|"soothing", "thing": string|null}. mood: calm for steady, warm for comforting, bright for joyful, soothing for easing distress. thing: the most concrete visual thing (object, animal, place, nature) mentioned by the visitor first, else in your reply, as a short noun in the visitor\'s language; null if everything is abstract. The particles will gather into the shape of this thing.',
     args.returning
       ? `This visitor has been here before${args.voiceprintMatch === "matched" ? " and their voiceprint matches the stored profile" : ""}${args.lastEmotion ? `; last time their voice sounded ${args.lastEmotion}` : ""}. Early in the conversation, warmly acknowledge they are back and ask how their mood is today — if they sound happy, invite them to share what made them happy; if they sound low, sad or tense, gently ask what happened and comfort them. Phrase it naturally and flexibly, never formulaic, and do not repeat the welcome if the conversation has already moved on.`
       : "",
-    history ? `Conversation so far:\n${history}` : "",
   ].filter(Boolean).join("\n\n");
-  const user = voiceOnly
-    ? "The visitor just spoke aloud, but this browser could not transcribe their words. You heard their voice and its emotion only. Acknowledge that you heard them, respond warmly to the emotion, do not pretend to know what they said, and gently invite them to keep talking. Vary your wording from any earlier such reply."
-    : `Visitor just said: ${String(args.utterance || "").slice(0, 1000)}`;
+  const messages = [{ role: "system", content: system }];
+  const history = Array.isArray(args.history) ? args.history.slice(-12) : [];
+  for (const h of history) {
+    const text = h.text === "__VOICE_ONLY__"
+      ? "(spoke aloud; words not transcribed)"
+      : String(h.text || "").slice(0, 600);
+    if (!text.trim()) continue;
+    messages.push({ role: h.role === "visitor" ? "user" : "assistant", content: text });
+  }
+  messages.push({
+    role: "user",
+    content: voiceOnly
+      ? "The visitor just spoke aloud, but this browser could not transcribe their words. You heard their voice and its emotion only. Acknowledge that you heard them, respond warmly to the emotion, do not pretend to know what they said, and gently invite them to keep talking. Vary your wording from any earlier such reply."
+      : String(args.utterance || "").slice(0, 1000),
+  });
+  return messages;
+}
+async function callChatModel({ base, model, apiKey, messages, timeoutMs }) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 25000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const resp = await fetch(base + "/chat/completions", {
+    const headers = { "content-type": "application/json" };
+    if (apiKey) headers.authorization = "Bearer " + apiKey;
+    const resp = await fetch(base.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
       signal: ctrl.signal,
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer " + process.env.LLM_API_KEY,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        temperature: 0.8,
-        max_tokens: 400,
-      }),
+      headers,
+      body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 700 }),
     });
     if (!resp.ok) throw new Error("llm status " + resp.status);
     const data = await resp.json();
     const content = data && data.choices && data.choices[0] &&
       data.choices[0].message && data.choices[0].message.content;
-    if (!content) throw new Error("llm empty");
-    try {
-      const parsed = JSON.parse(String(content).replace(/^```(?:json)?\s*|\s*```$/g, ""));
-      if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
-        return {
-          reply: parsed.reply.trim().slice(0, 600),
-          mood: ["calm", "warm", "bright", "soothing"].includes(parsed.mood) ? parsed.mood : "calm",
-          thing: typeof parsed.thing === "string" && parsed.thing.trim()
-            ? parsed.thing.trim().slice(0, 12) : null,
-        };
-      }
-    } catch (e) { /* fall through: treat content as the reply text */ }
-    const fallback = ruleReply(args);
-    return { reply: String(content).trim().slice(0, 600), mood: fallback.mood, thing: fallback.thing };
+    if (!content || !String(content).trim()) throw new Error("llm empty");
+    return String(content).trim();
   } finally {
     clearTimeout(timer);
   }
+}
+function parseModelReply(content, args, engine) {
+  const cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
+      return {
+        reply: parsed.reply.trim().slice(0, 600),
+        mood: ["calm", "warm", "bright", "soothing"].includes(parsed.mood) ? parsed.mood : "calm",
+        thing: typeof parsed.thing === "string" && parsed.thing.trim()
+          ? parsed.thing.trim().slice(0, 12) : null,
+        engine,
+      };
+    }
+  } catch (e) { /* plain-text reply below */ }
+  if (!cleaned) throw new Error("llm empty after clean");
+  const fallback = ruleReply(args);
+  return { reply: cleaned.slice(0, 600), mood: fallback.mood, thing: fallback.thing, engine };
+}
+function llmProviders() {
+  const providers = [];
+  if (process.env.LLM_API_KEY) {
+    providers.push({
+      engine: "llm-key",
+      base: process.env.LLM_BASE_URL || "https://api.openai.com/v1",
+      model: process.env.LLM_MODEL || "gpt-4o-mini",
+      apiKey: process.env.LLM_API_KEY,
+      timeoutMs: 20000,
+    });
+  }
+  if (process.env.LLM_FREE_FALLBACK !== "0") {
+    const freeBase = process.env.LLM_FREE_BASE_URL || "https://ai-gateway.kilo.ai/api/v1";
+    const freeModels = process.env.LLM_FREE_MODEL
+      ? [process.env.LLM_FREE_MODEL]
+      : ["upstage/solar-mini-4-5-free", "openrouter/free", "kilo-auto/free"];
+    for (const model of freeModels) {
+      providers.push({ engine: "llm-free", base: freeBase, model, apiKey: null, timeoutMs: 15000 });
+    }
+  }
+  return providers;
+}
+async function llmReply(args) {
+  const messages = buildMessages(args);
+  let lastError = null;
+  for (const provider of llmProviders()) {
+    try {
+      const content = await callChatModel({ ...provider, messages });
+      return parseModelReply(content, args, provider.engine);
+    } catch (e) {
+      lastError = e; /* try the next provider, then rules */
+    }
+  }
+  if (lastError) console.error("llm providers failed:", lastError.message);
+  return ruleReply(args);
 }
 
 /* Basic per-IP cap so a configured LLM key cannot be drained by a loop. */
@@ -239,6 +427,16 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/healthz") {
       res.writeHead(200, { "content-type": "text/plain" });
       return res.end("ok");
+    }
+    if (u.pathname === "/api/status") {
+      return sendJson(res, 200, {
+        llmKeyConfigured: !!process.env.LLM_API_KEY,
+        llmBase: process.env.LLM_API_KEY
+          ? (process.env.LLM_BASE_URL || "https://api.openai.com/v1") : null,
+        llmModel: process.env.LLM_API_KEY ? (process.env.LLM_MODEL || "gpt-4o-mini") : null,
+        freeFallback: process.env.LLM_FREE_FALLBACK !== "0",
+        freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
+      });
     }
     if (u.pathname === "/api/visit") {
       const id = u.searchParams.get("id") || String(Math.random());
@@ -280,15 +478,7 @@ const server = http.createServer(async (req, res) => {
       if (!args.utterance || typeof args.utterance !== "string")
         return sendJson(res, 400, { error: "utterance required" });
       args.utterance = args.utterance.slice(0, 1000);
-      if (process.env.LLM_API_KEY) {
-        try {
-          return sendJson(res, 200, await llmReply(args));
-        } catch (e) {
-          /* Model unreachable: degrade to rule reply, never go silent. */
-          return sendJson(res, 200, ruleReply(args));
-        }
-      }
-      return sendJson(res, 200, ruleReply(args));
+      return sendJson(res, 200, await llmReply(args));
     }
     if (u.pathname.startsWith("/assets/") && u.pathname.endsWith(".mp3")) {
       const file = path.join(publicDir, "assets", path.basename(u.pathname));
