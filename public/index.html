@@ -1,87 +1,167 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>试世界</title>
-<style>body{margin:0;background:#05070f;color:#e8ecff;font-family:system-ui;overflow:hidden}canvas#bg{position:fixed;inset:0}#wrap{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}#girl{width:min(420px,80vw);height:min(420px,52vh);filter:drop-shadow(0 0 24px #5f7cff88)}#say{max-width:80vw;text-align:center;font-size:20px}input{width:min(560px,86vw);padding:14px 18px;border-radius:999px;border:1px solid #445;background:#0b1020cc;color:#fff;font-size:16px;outline:none}#meta{position:fixed;right:14px;bottom:34px;text-align:right;font-size:12px;color:#9fb0d8}#voice{position:fixed;left:0;right:0;bottom:0;height:26px;width:100%}button{background:none;border:1px solid #445;color:#cdd8ff;border-radius:999px;padding:6px 14px;cursor:pointer}#stars{position:absolute;top:6vh;display:flex;gap:10px}#stars img{width:54px;height:54px;object-fit:cover;border-radius:50%;box-shadow:0 0 18px #fff8}</style></head>
-<body><canvas id="bg"></canvas><div id="wrap"><div id="stars"></div><canvas id="girl" width="640" height="640"></canvas><div id="say">你好，欢迎来到我的世界</div>
-<input id="in" placeholder="你想告诉我什么？"><div><button id="cam">打开摄像头</button> <button id="mic">声纹</button></div></div>
-<div id="meta"></div><canvas id="voice"></canvas>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>试世界 · 欢迎来到我的世界</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#02030a;color:#eef2ff;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;transition:background 2.5s}
+#bg{position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 45%,rgba(70,90,220,.35),transparent 70%),radial-gradient(40% 35% at 80% 15%,rgba(255,190,90,.14),transparent 70%),linear-gradient(#03040d,#010208);transition:filter 2.5s}
+canvas#scene{position:fixed;inset:0;width:100%;height:100%}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px 22px;z-index:5;font-size:14px}
+.logo{font-weight:700;letter-spacing:.35em}
+nav{display:flex;gap:22px;color:#aebadd}@media(max-width:700px){nav{display:none}}
+#enterTop{border:1px solid #8fb0ff88;border-radius:999px;padding:7px 16px;color:#dbe6ff;background:#16204a66}
+#headline{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;z-index:3;pointer-events:none;text-shadow:0 0 30px #7d9bff}
+#headline .small{letter-spacing:.6em;font-size:13px;color:#bcd0ff}
+#headline h1{margin:8px 0 0;font-size:clamp(38px,8vw,92px);font-weight:800;letter-spacing:.08em;background:linear-gradient(#fff,#a9c2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#coords{position:fixed;left:22px;top:46%;z-index:4;color:#8fa3d8;font-size:12px;line-height:1.9}
+#panel{position:fixed;right:22px;top:38%;z-index:4;border:1px solid #5f7cff44;border-radius:14px;padding:14px 16px;background:#0a1030aa;font-size:13px;line-height:2;color:#c9d6ff;min-width:150px}
+#panel b{color:#fff;letter-spacing:.2em}
+@media(max-width:700px){#coords{display:none}#panel{top:auto;bottom:110px;right:14px;padding:8px 12px;line-height:1.7;font-size:12px}}
+#status{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(88vw,720px);text-align:center;z-index:6;font-size:16px;line-height:1.7;color:#e6edff;text-shadow:0 0 16px #5f7cff;pointer-events:none}
+#meta{position:fixed;right:16px;bottom:52px;text-align:right;font-size:12px;line-height:1.7;color:#8fa3d8;z-index:4}
+canvas#voice{position:fixed;left:0;right:0;bottom:0;height:42px;width:100%;z-index:4;pointer-events:none}
+#overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#02030a99;backdrop-filter:blur(6px);transition:opacity 1.2s}
+#overlay.hide{opacity:0;pointer-events:none}
+.card{width:min(90vw,440px);border:1px solid #7d9bff55;border-radius:22px;padding:30px 28px;background:#0a1030e6;text-align:center;box-shadow:0 0 60px #3d5bff55}
+.card h2{margin:0 0 14px;font-size:26px;letter-spacing:.12em}
+.card p{color:#b9c8f2;line-height:1.9;font-size:14px;margin:8px 0;text-align:left}
+button{cursor:pointer;border:0;border-radius:999px;padding:13px 26px;font-size:16px;margin-top:16px;background:linear-gradient(90deg,#5f7cff,#9b7dff);color:#fff;width:100%}
+button.ghost{background:transparent;border:1px solid #7d9bff66;color:#c9d6ff;font-size:14px;padding:10px}
+#tapHear{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:7;width:auto;display:none;padding:10px 22px;font-size:14px}
+video#cam{position:fixed;top:64px;right:16px;width:84px;height:84px;object-fit:cover;border-radius:50%;box-shadow:0 0 24px #8fb0ff99;display:none;z-index:5}
+</style></head><body>
+<div id="bg"></div><canvas id="scene"></canvas>
+<header><div class="logo">试世界</div><nav><span>首页</span><span>探索</span><span>全球信号</span><span>城市档案</span><span>关于</span></nav><div id="enterTop">进入试世界</div></header>
+<div id="headline"><div class="small">信 号 锁 定</div><h1 id="cityLine">北京 China</h1></div>
+<div id="coords">39.9042° N<br>116.4074° E</div>
+<div id="panel"><b>SIGNAL</b><br>城市 · <span id="pCity">北京</span><br>状态 · <span id="pState">待接入</span><br>情绪 · <span id="pMood">平静</span></div>
+<div id="status"></div><div id="meta"></div><video id="cam" autoplay muted playsinline></video>
+<button id="tapHear">轻触听星云说话</button><canvas id="voice"></canvas>
+<div id="overlay"><div class="card">
+<h2 id="ovTitle">欢迎来到我的世界</h2>
+<p id="ovWhat">我能陪你说话，感受你的情绪，让星云随你变化。</p>
+<p id="ovPerm">需要你的麦克风权限，摄像头可选、单独授权。</p>
+<p id="ovStop">你可以随时终止授权，说“关闭语音”我就会安静。</p>
+<button id="enter">进入我的世界 · 开启麦克风</button>
+<button id="camToggle" class="ghost">摄像头（可选，单独授权）：不开启</button>
+</div></div>
 <script>
-const $=id=>document.getElementById(id);let mx=innerWidth/2,my=innerHeight/2;
-addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
-const bg=$('bg'),bx=bg.getContext('2d');let ps=[];
-function rs(){bg.width=innerWidth;bg.height=innerHeight;ps=Array.from({length:220},()=>({x:Math.random()*bg.width,y:Math.random()*bg.height,r:Math.random()*1.6+.3,s:Math.random()*.25}))}rs();addEventListener('resize',rs);
-(function loop(){bx.clearRect(0,0,bg.width,bg.height);bx.fillStyle='#cfe0ff';ps.forEach(p=>{p.y-=p.s;if(p.y<0)p.y=bg.height;bx.globalAlpha=.35+Math.random()*.6;bx.beginPath();bx.arc(p.x,p.y,p.r,0,7);bx.fill()});requestAnimationFrame(loop)})();
-let look={x:0,y:0};
-const gc=$('girl'),gx=gc.getContext('2d');let parts=[];
-function shapePoints(){
- const pts=[];
- // hair: flowing strands around head
- for(let i=0;i<340;i++){const a=Math.PI*(0.05+Math.random()*0.9),r=118+Math.random()*46;
-   const x=320+Math.cos(a+Math.PI)*r*0.92, y=235-Math.sin(a)*r+Math.random()*150;
-   pts.push({x,y,c:['#7dd3fc','#a78bfa','#f0abfc'][i%3],r:1+Math.random()*2.2});}
- // face oval
- for(let i=0;i<260;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());
-   pts.push({x:320+Math.cos(a)*r*88,y:240+Math.sin(a)*r*105,c:['#fde68a','#fbcfe8','#e0e7ff'][i%3],r:.8+Math.random()*1.8});}
- // body / shoulders dress cone
- for(let i=0;i<420;i++){const t=Math.random(),y=355+t*240,w=42+t*150;
-   pts.push({x:320+(Math.random()*2-1)*w,y,c:['#38bdf8','#818cf8','#e879f9','#f472b6'][i%4],r:.8+Math.random()*2.4});}
- // halo ring
- for(let i=0;i<140;i++){const a=i/140*Math.PI*2;
-   pts.push({x:320+Math.cos(a)*205,y:300+Math.sin(a)*205,c:'#93c5fd',r:1+Math.random()*1.6,halo:a});}
- return pts.map(p=>({...p,hx:p.x,hy:p.y,x:p.x+(Math.random()-.5)*160,y:p.y+(Math.random()-.5)*160,vx:0,vy:0,ph:Math.random()*6.28}));
-}
-parts=shapePoints();
-function drawGirl(t){
- const cx=innerWidth/2,cy=innerHeight*.42;let dx=(mx-cx)/innerWidth,dy=(my-cy)/innerHeight;
- if(Math.abs(dx)<.08&&dy>0&&dy<.3){dx=0;dy=0}
- look.x+=(Math.max(-1,Math.min(1,dx*2))-look.x)*.06;
- look.y+=(Math.max(-1,Math.min(1,dy*2))-look.y)*.06;
- gx.clearRect(0,0,640,640);gx.globalCompositeOperation='lighter';
- const breathe=Math.sin(t/900)*5, sway=Math.sin(t/1400)*7;
- for(const p of parts){
-   let hx=p.hx+sway*(p.hy/640)+look.x*14, hy=p.hy+breathe*(p.hy>340?1:.4)+look.y*8;
-   if(p.halo!==undefined){const a=p.halo+t/6000;hx=320+Math.cos(a)*205;hy=300+Math.sin(a)*205}
-   p.vx+=(hx-p.x)*.045;p.vy+=(hy-p.y)*.045;
-   // mouse repel in canvas coords
-   const rect=gc.getBoundingClientRect(),mmx=(mx-rect.left)/rect.width*640,mmy=(my-rect.top)/rect.height*640;
-   const ddx=p.x-mmx,ddy=p.y-mmy,d2=ddx*ddx+ddy*ddy;
-   if(d2<9000&&d2>1){const f=90/d2;p.vx+=ddx*f;p.vy+=ddy*f}
-   p.vx*=.86;p.vy*=.86;p.x+=p.vx;p.y+=p.vy;
-   const tw=.45+.55*Math.abs(Math.sin(t/500+p.ph));
-   gx.globalAlpha=tw;gx.fillStyle=p.c;gx.shadowColor=p.c;gx.shadowBlur=10;
-   gx.beginPath();gx.arc(p.x,p.y,p.r,0,7);gx.fill();
- }
- // glowing eyes following mouse, blink occasionally
- const blink=(t%4200)>4050?.12:1;
- gx.shadowBlur=22;gx.fillStyle='#fff';gx.globalAlpha=1;
- for(const ex of [288,352]){gx.beginPath();gx.ellipse(ex+look.x*13,238+look.y*10,7,10*blink,0,0,7);gx.fill()}
- // smile arc of light
- gx.strokeStyle='#fbcfe8';gx.lineWidth=3;gx.shadowColor='#f472b6';
- gx.beginPath();gx.arc(320+look.x*8,272+look.y*6,22,.25*Math.PI,.75*Math.PI);gx.stroke();
- requestAnimationFrame(drawGirl)}
-requestAnimationFrame(drawGirl);
-function speak(t){$('say').textContent=t;try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}}
-let id=localStorage.getItem('vid');if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('vid',id)}
-const visits=+(localStorage.getItem('visits')||0)+1;localStorage.setItem('visits',visits);
-let meta={visitors:visits,uptime:0,emotions:{}};
-fetch('/api/visit?id='+id).then(r=>r.json()).then(d=>{meta=d;tick()}).catch(()=>tick());
-const t0=Date.now();function tick(){const up=Math.floor(((meta.uptime||0)+Date.now()-t0)/1000);
- const em=Object.entries(meta.emotions||{}).map(([k,v])=>k+' '+v).join(' · ')||'暂无';
- $('meta').innerHTML=`运行 ${Math.floor(up/3600)}时${Math.floor(up/60)%60}分${up%60}秒<br>第 ${meta.visitors||visits} 位访客<br>情绪：${em}`;setTimeout(tick,1000)}
-if(navigator.geolocation)navigator.geolocation.getCurrentPosition(()=>{},()=>{},{timeout:3000});
-if(visits>1)speak('你回来了。今天想告诉我点什么？');else setTimeout(()=>speak('你好，欢迎来到我的世界。可以打开你的摄像头吗，我想看看你的样子。'),600);
-$('in').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value.trim();e.target.value='';if(!v)return;
- let r='我听见了。你说的每一句，我都记在星星里。';
- if(/长什么样|样子/.test(v))r='你希望我是什么样子？';
- else if(/长发|短发|头发/.test(v)){localStorage.setItem('hair',/长发/.test(v)?'long':'short');parts=shapePoints();r='好，我变成你希望的样子了。下次来，我还是这样。'}
- else if(/累|难过|伤心|压力/.test(v)){r='先深呼吸。把肩膀放下来，我陪你坐一会儿。';fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'疲惫'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions)}
- else if(/开心|高兴|快乐/.test(v)){r='真好，你的开心也照亮我了。';fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'开心'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions)}
- speak(r)});
-$('cam').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:true});const v=document.createElement('video');v.srcObject=s;await v.play();
- if(confirm('可以拍照放进星星照片墙吗？')){const c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(v,0,0,160,160);const img=document.createElement('img');img.src=c.toDataURL();img.title='点击删除';img.onclick=()=>img.remove();$('stars').appendChild(img)}
- s.getTracks().forEach(t=>t.stop());speak('我看见你了。今天的你，看起来还不错。');
- fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'平静'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions);
- }catch{speak('没关系，不开摄像头也可以用声纹认你。')}};
-$('mic').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const ac=new AudioContext(),an=ac.createAnalyser();ac.createMediaStreamSource(s).connect(an);
- const vc=$('voice'),vx=vc.getContext('2d');vc.width=innerWidth;vc.height=26;const data=new Uint8Array(an.frequencyBinCount);
- (function draw(){an.getByteFrequencyData(data);vx.clearRect(0,0,vc.width,26);vx.fillStyle='#8fb0ff';for(let i=0;i<vc.width;i+=4){const h=data[i%data.length]/255*26;vx.fillRect(i,26-h,2,h)}requestAnimationFrame(draw)})();
- speak('声纹条亮起来了，我在听。')}catch{speak('麦克风没有打开。')}};
+const $=id=>document.getElementById(id),statusEl=$('status');
+/* ---------- language by location / timezone / browser ---------- */
+const LANGS={zh:{code:'zh-CN',welcome:'欢迎来到我的世界',askName:'我该怎么称呼你？',back:n=>n+'，你又回来了。今天过得开心吗？把开心的事分享给我吧。',backSad:n=>n+'，你又回来了。听起来你今天有点低沉，发生什么了？慢慢告诉我。',nice:n=>'好，'+n+'，我记住了。以后你回来，我会喊你的名字。今天想跟我说什么？',sad:'听起来你有点低落。没关系，我陪着你，慢慢说。',happy:'听起来你很开心，我也跟着亮起来了。再多说一点吧。',calm:'我听到了。你继续说，我都在。',heard:'听到你说：',listening:'我在听，你直接说话就好。',bye:'好，我安静了。想说话时再进来。',city:'北京',country:'China'},
+en:{code:'en-US',welcome:'Welcome to my world',askName:'What should I call you?',back:n=>n+', you are back. How was your day? Share something happy with me.',backSad:n=>n+', you are back. You sound a little low today. What happened? Tell me slowly.',nice:n=>'Okay, '+n+', I will remember. What would you like to tell me today?',sad:'You sound a little low. It is okay, I am here with you.',happy:'You sound happy, and I am glowing with you. Tell me more.',calm:'I hear you. Keep talking, I am here.',heard:'I heard: ',listening:'I am listening, just speak.',bye:'Okay, I will be quiet now.',city:'Beijing',country:'China'},
+ja:{code:'ja-JP',welcome:'私の世界へようこそ',askName:'なんと呼べばいいですか？',back:n=>n+'、おかえりなさい。今日はどうでしたか？',backSad:n=>n+'、おかえりなさい。少し元気がないみたい。何がありましたか？',nice:n=>n+'、覚えました。今日は何を話しますか？',sad:'少し落ち込んでいるみたい。大丈夫、そばにいます。',happy:'嬉しそうで、私も明るくなります。',calm:'聞いています。続けてください。',heard:'聞こえました：',listening:'聞いています、話してください。',bye:'分かりました、静かにします。',city:'北京',country:'China'},
+ko:{code:'ko-KR',welcome:'나의 세계에 오신 것을 환영합니다',askName:'어떻게 불러드릴까요?',back:n=>n+', 다시 오셨네요. 오늘 하루 어땠어요?',backSad:n=>n+', 다시 오셨네요. 오늘 조금 힘들어 보여요. 무슨 일이 있었어요?',nice:n=>n+', 기억할게요. 오늘 무슨 이야기를 하고 싶어요?',sad:'조금 힘들어 보여요. 괜찮아요, 곁에 있을게요.',happy:'행복해 보여서 저도 빛나요.',calm:'듣고 있어요. 계속 말씀하세요.',heard:'들었어요: ',listening:'듣고 있어요, 말씀하세요.',bye:'알겠어요, 조용히 있을게요.',city:'베이징',country:'China'}};
+function langFromTZ(){const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';if(/Shanghai|Chongqing|Hong_Kong|Taipei/.test(tz))return'zh';if(/Tokyo/.test(tz))return'ja';if(/Seoul/.test(tz))return'ko';return null}
+let langKey=langFromTZ()||(navigator.language||'en').slice(0,2);if(!LANGS[langKey])langKey='en';
+let L=LANGS[langKey],city=L.city,country=L.country;
+try{const s=localStorage.getItem('tw-lang');if(s&&LANGS[s]){langKey=s;L=LANGS[s]}}catch(e){}
+function applyCity(){ $('cityLine').textContent=city+' '+country;$('pCity').textContent=city;document.documentElement.lang=L.code; }
+applyCity();
+function locate(){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async p=>{try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+p.coords.latitude+'&longitude='+p.coords.longitude+'&localityLanguage='+langKey);const d=await r.json();if(d.city||d.locality)city=d.city||d.locality;if(d.countryName)country=d.countryName;const map={CN:'zh',HK:'zh',TW:'zh',JP:'ja',KR:'ko'};const k=map[d.countryCode];if(k&&LANGS[k]&&k!==langKey){langKey=k;L=LANGS[k];try{localStorage.setItem('tw-lang',k)}catch(e){}}applyCity();$('coords').innerHTML=p.coords.latitude.toFixed(4)+'° N<br>'+p.coords.longitude.toFixed(4)+'° E';}catch(e){}},()=>{},{timeout:6000})}
+/* ---------- visitor / uptime ---------- */
+let vid='v';try{vid=localStorage.getItem('tw-id')||('v'+Math.random().toString(36).slice(2));localStorage.setItem('tw-id',vid)}catch(e){}
+let visitors='—',born=Date.now();
+fetch('/api/visit?id='+encodeURIComponent(vid)).then(r=>r.json()).then(d=>{visitors=d.visitors;born=Date.now()-d.uptime}).catch(()=>{});
+setInterval(()=>{const s=Math.floor((Date.now()-born)/1000);$('meta').innerHTML='运行 '+String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+'<br>第 '+visitors+' 位访客'},1000);
+/* ---------- particles ---------- */
+const cv=$('scene'),ctx=cv.getContext('2d');let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,innerWidth<700?1.5:2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const N=innerWidth<700?520:950,parts=[];let burst=0,moodHue=230,vol=0,shapePts=null,shapeUntil=0;
+for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.6);parts.push({a,r,sp:.0006+Math.random()*.0022,sz:.6+Math.random()*2.1,tw:Math.random()*6.28,x:W/2,y:H/2})}
+function sampleShape(ch){const c=document.createElement('canvas');c.width=c.height=220;const g=c.getContext('2d');g.font='170px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ch,110,118);const d=g.getImageData(0,0,220,220).data,pts=[];for(let y=0;y<220;y+=4)for(let x=0;x<220;x+=4)if(d[(y*220+x)*4+3]>120)pts.push([(x-110)/110,(y-110)/110]);return pts}
+const THINGS=[[/猫|cat/i,'猫'],[/月亮|moon/i,'月'],[/星星|star/i,'星'],[/心|heart/i,'心'],[/花|flower/i,'花'],[/树|tree/i,'树'],[/太阳|sun/i,'日'],[/鱼|fish/i,'鱼'],[/鸟|bird/i,'鸟'],[/房子|家|house|home/i,'家'],[/山|mountain/i,'山'],[/海|sea|ocean/i,'海'],[/狗|dog/i,'狗'],[/雪|snow/i,'雪'],[/雨|rain/i,'雨'],[/云|cloud/i,'云'],[/梦|dream/i,'梦'],[/光|light/i,'光']];
+function maybeShape(text){for(const[re,ch]of THINGS)if(re.test(text)){shapePts=sampleShape(ch);shapeUntil=Date.now()+5200;return}}
+function draw(t){ctx.clearRect(0,0,W,H);const cx=W/2,cy=H*.44,R=Math.min(W,H)*.34*(1+vol*.25+burst*.5);
+ const shaping=shapePts&&Date.now()<shapeUntil;
+ parts.forEach((p,i)=>{p.a+=p.sp*(1+vol*3);let tx,ty;
+  if(shaping&&shapePts.length){const s=shapePts[i%shapePts.length];tx=cx+s[0]*R*1.05;ty=cy+s[1]*R*1.05}
+  else{const rr=p.r*R,ang=p.a+p.r*2.6;tx=cx+Math.cos(ang)*rr*1.45;ty=cy+Math.sin(ang)*rr*.62}
+  p.x+=(tx-p.x)*.045;p.y+=(ty-p.y)*.045;
+  const tw=.55+.45*Math.sin(t*.002+p.tw),hue=moodHue+Math.sin(p.tw)*36;
+  ctx.beginPath();ctx.arc(p.x,p.y,p.sz*tw*(1+vol),0,6.29);ctx.fillStyle=`hsla(${hue},95%,${72+tw*20}%,${.35+tw*.6})`;ctx.shadowBlur=12;ctx.shadowColor=`hsl(${hue},95%,70%)`;ctx.fill()});
+ ctx.shadowBlur=0;burst*=.96;requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+/* voiceprint strip */
+const vc=$('voice'),vg=vc.getContext('2d');let analyser=null,freq=null;
+function drawVoice(){vc.width=innerWidth;vc.height=42;vg.clearRect(0,0,vc.width,42);const bars=Math.floor(innerWidth/9);
+ for(let i=0;i<bars;i++){let v=.06+Math.abs(Math.sin(Date.now()*.002+i*.35))*.08;
+  if(analyser&&freq){analyser.getByteFrequencyData(freq);v=Math.max(v,freq[Math.floor(i/bars*freq.length*.7)]/255)}
+  vg.fillStyle=`hsla(${moodHue},90%,72%,.85)`;const h=3+v*36;vg.fillRect(i*9+2,(42-h)/2,4,h)}
+ requestAnimationFrame(drawVoice)}
+drawVoice();
+/* ---------- emotion ---------- */
+let mood='平静';
+function setMood(m){mood=m;$('pMood').textContent=m;
+ moodHue=m==='低落'?265:m==='开心'?42:m==='温暖'?28:230;
+ $('bg').style.filter=m==='低落'?'hue-rotate(28deg) brightness(1.12) saturate(1.2)':m==='开心'?'hue-rotate(-32deg) brightness(1.15)':'none';
+ fetch('/api/emotion',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({emotion:m})}).catch(()=>{})}
+function judgeEmotion(text){if(/难过|伤心|低落|累|烦|哭|不开心|压力|sad|tired|down/i.test(text))return'低落';
+ if(/开心|高兴|快乐|幸福|太好了|happy|great/i.test(text))return'开心';return vol>.55?'开心':'平静'}
+/* ---------- speech out (mechanical, local language) ---------- */
+let speaking=false,pendingSay='';
+function speak(text){pendingSay=text;maybeShape(text);
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=L.code;u.pitch=.62;u.rate=.94;
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.startsWith(langKey));if(vs[0])u.voice=vs[0];
+  speaking=true;stopRecog();
+  let done=false;const finish=()=>{if(done)return;done=true;speaking=false;$('tapHear').style.display='none';startRecog()};
+  u.onend=finish;u.onerror=()=>{speaking=false;$('tapHear').style.display='block';setTimeout(startRecog,600)};
+  speechSynthesis.speak(u);
+  setTimeout(()=>{if(speaking&&!speechSynthesis.speaking){$('tapHear').style.display='block'}},1800);
+  setTimeout(finish,Math.max(3500,text.length*420));
+ }catch(e){$('tapHear').style.display='block'}}
+$('tapHear').onclick=()=>{try{speechSynthesis.resume()}catch(e){}if(pendingSay)speak(pendingSay)};
+/* ---------- reply brain (rule-based; no LLM key on Render) ---------- */
+let name='';try{name=localStorage.getItem('tw-name')||''}catch(e){}
+let lastMood='';try{lastMood=localStorage.getItem('tw-mood')||''}catch(e){}
+let awaitingName=false,entered=false;
+function reply(text){
+ const m=judgeEmotion(text);setMood(m==='低落'?'温暖':m);
+ try{localStorage.setItem('tw-mood',m)}catch(e){}
+ if(/关闭语音|安静|stop|quiet/i.test(text)){statusEl.textContent=L.bye;speak(L.bye);setTimeout(()=>{stopRecog();speaking=true},2500);return}
+ if(awaitingName){const mm=text.match(/我叫(.{1,8})|叫我(.{1,8})|call me (\w+)/i);name=(mm&&(mm[1]||mm[2]||mm[3])||text).replace(/[。！!，,]/g,'').trim().slice(0,12);
+  awaitingName=false;try{localStorage.setItem('tw-name',name)}catch(e){}const r=L.nice(name);statusEl.textContent=r;speak(r);return}
+ const r=m==='低落'?L.sad:m==='开心'?L.happy:L.calm;statusEl.textContent=r;speak(r)}
+/* ---------- speech in: continuous listening ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recog=null,recogOn=false,restartTimer=null,voiceOnlyAt=0;
+function startRecog(){if(!entered||speaking||recogOn)return;
+ if(!SR){statusEl.textContent=L.listening;return}
+ try{recog=new SR();recog.lang=L.code;recog.continuous=true;recog.interimResults=true;
+  recog.onresult=e=>{let fin='',inter='';for(const res of e.results){if(res.isFinal)fin+=res[0].transcript;else inter+=res[0].transcript}
+   if(inter)statusEl.textContent=L.heard+inter;
+   if(fin.trim()){statusEl.textContent=L.heard+fin;maybeShape(fin);reply(fin.trim())}};
+  recog.onerror=e=>{recogOn=false;if(e.error==='not-allowed')statusEl.textContent='麦克风未开启';scheduleRestart(1200)};
+  recog.onend=()=>{recogOn=false;scheduleRestart(350)};
+  recog.start();recogOn=true}catch(e){recogOn=false;scheduleRestart(1500)}}
+function scheduleRestart(ms){clearTimeout(restartTimer);restartTimer=setTimeout(startRecog,ms)}
+function stopRecog(){try{recog&&recog.stop()}catch(e){}recogOn=false}
+/* mic volume + voiceprint feature + voice-only fallback */
+async function openMic(){const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+ const ac=new(window.AudioContext||window.webkitAudioContext)();const src=ac.createMediaStreamSource(stream);
+ analyser=ac.createAnalyser();analyser.fftSize=512;freq=new Uint8Array(analyser.frequencyBinCount);src.connect(analyser);
+ const td=new Uint8Array(analyser.fftSize);let loudSince=0,centroidSum=0,centroidN=0;
+ setInterval(()=>{analyser.getByteTimeDomainData(td);let sum=0;for(const v of td)sum+=(v-128)*(v-128);
+  vol=Math.min(1,Math.sqrt(sum/td.length)/42);
+  analyser.getByteFrequencyData(freq);let w=0,s=0;freq.forEach((v,i)=>{w+=v*i;s+=v});
+  if(s>400){centroidSum+=w/s;centroidN++}
+  if(centroidN>40){try{localStorage.setItem('tw-voiceprint',String(Math.round(centroidSum/centroidN)))}catch(e){}centroidSum=0;centroidN=0}
+  if(vol>.34&&!speaking&&entered){if(!loudSince)loudSince=Date.now();
+   if(Date.now()-loudSince>1600&&Date.now()-voiceOnlyAt>9000&&!recogOn){voiceOnlyAt=Date.now();setMood('温暖');statusEl.textContent=L.sad;speak(L.sad)}}
+  else loudSince=0},140)}
+/* ---------- enter ---------- */
+let camOn=false,camStream=null;
+$('camToggle').onclick=async()=>{camOn=!camOn;$('camToggle').textContent='摄像头（可选，单独授权）：'+(camOn?'已同意开启':'不开启');
+ if(camOn){try{camStream=await navigator.mediaDevices.getUserMedia({video:true});$('cam').srcObject=camStream;$('cam').style.display='block'}catch(e){camOn=false;$('camToggle').textContent='摄像头（可选，单独授权）：不开启'}}
+ else{if(camStream)camStream.getTracks().forEach(t=>t.stop());$('cam').style.display='none'}};
+$('enter').onclick=async()=>{
+ try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){} /* prime TTS inside tap */
+ locate();
+ try{await openMic()}catch(e){statusEl.textContent='麦克风未开启，不开启语音无法提供服务';return}
+ entered=true;$('overlay').classList.add('hide');burst=1;$('pState').textContent='LIVE 已锁定';
+ const returning=!!name;
+ const greet=returning?(lastMood==='低落'?L.backSad(name):L.back(name)):L.welcome;
+ statusEl.textContent=greet;
+ setTimeout(()=>{speak(greet);
+  if(!returning)setTimeout(()=>{awaitingName=true;statusEl.textContent=L.askName;speak(L.askName)},Math.max(2600,greet.length*380));
+ },650); /* particle burst transition, then welcome */
+};
 </script></body></html>
