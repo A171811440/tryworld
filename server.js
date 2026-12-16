@@ -197,7 +197,7 @@ function hashPick(list, seed) {
   return list[h % list.length];
 }
 function ruleReply(args) {
-  const key = String(args.language || "en").toLowerCase().split("-")[0];
+  const key = inferLanguage(args).toLowerCase().split("-")[0];
   const table = RULES[key] || RULES.en;
   const voiceOnly = args.utterance === "__VOICE_ONLY__";
   const text = String(args.utterance || "").trim();
@@ -298,11 +298,33 @@ function ruleReply(args) {
       LLM_FREE_MODEL. Extra free models are tried if the first fails.
    3. Content-aware ruleReply() — the visitor is never met with silence.
    History is sent as real chat messages, so the model follows context. */
+function inferLanguage(args) {
+  const text = String(args.utterance || "");
+  if (/[\u3040-\u30ff]/.test(text)) return "ja-JP";
+  if (/[\u4e00-\u9fff]/.test(text)) return "zh-CN";
+  if (/[\uac00-\ud7af]/.test(text)) return "ko-KR";
+  const lang = String(args.language || "").trim();
+  /* Beijing/China signal: an en default from a WebView must not win.
+     Only trust non-zh when it is a real regional language, and zh
+     utterance above always overrides. Default zh-CN. */
+  if (/^zh/i.test(lang)) return "zh-CN";
+  if (/^(ja|ko|es|fr|de|pt)/i.test(lang)) return lang;
+  if (/^en/i.test(lang) && /[a-zA-Z]{3,}/.test(text) && args.utterance !== "__VOICE_ONLY__") return lang;
+  return "zh-CN";
+}
+function replyMatchesLanguage(reply, lang) {
+  const key = String(lang).toLowerCase().split("-")[0];
+  if (key === "zh") return /[\u4e00-\u9fff]/.test(reply);
+  if (key === "ja") return /[\u3040-\u30ff\u4e00-\u9fff]/.test(reply);
+  if (key === "ko") return /[\uac00-\ud7af]/.test(reply);
+  return true;
+}
 function buildMessages(args) {
+  args = { ...args, language: inferLanguage(args) };
   const voiceOnly = args.utterance === "__VOICE_ONLY__";
   const system = [
     "You are the voice of 试世界 (TryWorld): a gentle particle nebula that visitors talk to by voice only.",
-    `Reply in the visitor's language (BCP-47: ${args.language || "zh-CN"}), judged from their location. If the utterance is clearly in another language, reply in that language instead.`,
+    `MANDATORY reply language: ${args.language} (visitor located in Beijing, China unless utterance proves otherwise). The reply field MUST be written entirely in that language — for zh-CN, Simplified Chinese only, no English sentences. Never reply in English to a Chinese visitor.`,
     "Actually think about what the visitor said and respond to its content: answer their question, react to their news, follow up on details from earlier in the conversation. Never reply with generic soothing filler that could fit any sentence.",
     args.visitorName
       ? `The visitor's name is ${String(args.visitorName).slice(0, 24)}. Address them by name occasionally and naturally — not in every reply.`
@@ -401,7 +423,10 @@ async function llmReply(args) {
   for (const provider of llmProviders()) {
     try {
       const content = await callChatModel({ ...provider, messages });
-      return parseModelReply(content, args, provider.engine);
+      const parsed = parseModelReply(content, args, provider.engine);
+      if (!replyMatchesLanguage(parsed.reply, inferLanguage(args)))
+        throw new Error("reply language mismatch");
+      return parsed;
     } catch (e) {
       lastError = e; /* try the next provider, then rules */
     }
@@ -436,6 +461,9 @@ const server = http.createServer(async (req, res) => {
         llmModel: process.env.LLM_API_KEY ? (process.env.LLM_MODEL || "gpt-4o-mini") : null,
         freeFallback: process.env.LLM_FREE_FALLBACK !== "0",
         freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
+        sttConfigured: !!process.env.LLM_API_KEY, sttModel: process.env.STT_MODEL || "whisper-1",
+        ttsConfigured: !!process.env.LLM_API_KEY, ttsVoice: process.env.TTS_VOICE || "echo",
+        ttsModel: process.env.TTS_MODEL || "gpt-4o-mini-tts",
       });
     }
     if (u.pathname === "/api/visit") {
@@ -467,6 +495,76 @@ const server = http.createServer(async (req, res) => {
         emotions[e] = (emotions[e] || 0) + 1;
       } catch (e) { /* ignore malformed */ }
       return sendJson(res, 200, { emotions });
+    }
+    if (u.pathname === "/api/transcribe" && req.method === "POST") {
+      const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
+      if (!respondAllowed(String(ip).split(",")[0].trim()))
+        return sendJson(res, 429, { error: "too many requests" });
+      if (!process.env.LLM_API_KEY)
+        return sendJson(res, 501, { error: "stt not configured" });
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 8 * 1024 * 1024) return sendJson(res, 413, { error: "too large" }); chunks.push(c); }
+      const audio = Buffer.concat(chunks);
+      if (audio.length < 1000) return sendJson(res, 400, { error: "audio too small" });
+      const type = String(req.headers["content-type"] || "audio/webm").split(";")[0];
+      const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : type.includes("mpeg") ? "mp3" : "webm";
+      const lang = (u.searchParams.get("language") || "zh-CN").split("-")[0];
+      const base = (process.env.STT_BASE_URL || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+      const models = process.env.STT_MODEL ? [process.env.STT_MODEL] : ["whisper-1", "gpt-4o-mini-transcribe"];
+      let lastErr = null;
+      for (const model of models) {
+        try {
+          const form = new FormData();
+          form.append("file", new Blob([audio], { type }), "voice." + ext);
+          form.append("model", model);
+          form.append("language", lang);
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 30000);
+          const resp = await fetch(base + "/audio/transcriptions", {
+            method: "POST", signal: ctrl.signal,
+            headers: { authorization: "Bearer " + process.env.LLM_API_KEY }, body: form });
+          clearTimeout(timer);
+          if (!resp.ok) throw new Error("stt status " + resp.status);
+          const data = await resp.json();
+          return sendJson(res, 200, { text: String(data.text || "").trim(), model });
+        } catch (e) { lastErr = e; }
+      }
+      console.error("transcribe failed:", lastErr && lastErr.message);
+      return sendJson(res, 502, { error: "transcribe failed" });
+    }
+    if (u.pathname === "/api/tts" && req.method === "POST") {
+      const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
+      if (!respondAllowed(String(ip).split(",")[0].trim()))
+        return sendJson(res, 429, { error: "too many requests" });
+      if (!process.env.LLM_API_KEY)
+        return sendJson(res, 501, { error: "tts not configured" });
+      const body = await readBody(req, 4096).catch(() => "");
+      let args = {}; try { args = JSON.parse(body) || {}; } catch (e) {}
+      const text = String(args.text || "").trim().slice(0, 300);
+      if (!text) return sendJson(res, 400, { error: "text required" });
+      const base = (process.env.TTS_BASE_URL || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+      const models = process.env.TTS_MODEL ? [process.env.TTS_MODEL] : ["gpt-4o-mini-tts", "tts-1"];
+      const voice = process.env.TTS_VOICE || "echo";
+      let lastErr = null;
+      for (const model of models) {
+        try {
+          const payload = { model, voice, input: text, response_format: "mp3", speed: 1.05 };
+          if (model.includes("gpt-4o"))
+            payload.instructions = "Speak as a lively, cheerful young man in his early twenties: bright, warm, energetic, natural Mandarin. Not deep, not mechanical, not an announcer.";
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 30000);
+          const resp = await fetch(base + "/audio/speech", {
+            method: "POST", signal: ctrl.signal,
+            headers: { "content-type": "application/json", authorization: "Bearer " + process.env.LLM_API_KEY },
+            body: JSON.stringify(payload) });
+          clearTimeout(timer);
+          if (!resp.ok) throw new Error("tts status " + resp.status);
+          const buf = Buffer.from(await resp.arrayBuffer());
+          if (buf.length < 1000) throw new Error("tts empty");
+          res.writeHead(200, { "content-type": "audio/mpeg", "content-length": buf.length, "cache-control": "no-store" });
+          return res.end(buf);
+        } catch (e) { lastErr = e; }
+      }
+      console.error("tts failed:", lastErr && lastErr.message);
+      return sendJson(res, 502, { error: "tts failed" });
     }
     if (u.pathname === "/api/respond" && req.method === "POST") {
       const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
