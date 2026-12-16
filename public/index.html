@@ -342,11 +342,15 @@ function languageFromCoords(lat,lon){
 /* Pre-recorded Chinese greetings (same mp3s as local): fallback when
    speechSynthesis silently never starts, so entry is never silent. */
 function greetingAudioFor(text){
- if(text===GREETINGS.zh)return"assets/greeting-zh.mp3";
- const ret=RETURN_GREETINGS.zh;
- if(text===ret.generic)return"assets/return-generic-zh.mp3";
- if(text===ret.low)return"assets/return-low-zh.mp3";
- if(text===ret.happy)return"assets/return-happy-zh.mp3";
+ /* Absolute path: relative "assets/..." breaks if the page URL ever gains
+    a path. Fuzzy match: returning greetings get the visitor's name spliced
+    in, so exact equality used to miss and lose the mp3 entirely. */
+ if(text.startsWith("欢迎来到我的世界"))return"/assets/greeting-zh.mp3";
+ if(text.includes("你又回来了")){
+  if(text.includes("低沉"))return"/assets/return-low-zh.mp3";
+  if(text.includes("上次你很开心"))return"/assets/return-happy-zh.mp3";
+  return"/assets/return-generic-zh.mp3";
+ }
  return null;
 }
 const EMOTION_TINT={
@@ -409,7 +413,7 @@ let emotionShownAt=0,transitionStart=-100000,interim="",pendingUtterance="";
 let voicedMs=0,lastVoicedAt=0,lastSubmitAt=0,lastSpeakEnd=0,restartDelay=300;
 let morph=null,returning=false,lastEmotion=null,voiceprintMatch="unknown";
 let profileAcc={n:0,energy:0,centroid:0,variability:0,zcr:0,low:0,mid:0,high:0};
-let storedProfile=null,audioEl=null,audioCtx=null,ttsPrimed=false;
+let storedProfile=null,audioEl=null,audioCtx=null,failedSpeak=null;
 let visitorName="",awaitingName=false,nameAttempts=0,interimTimer=null;
 let elapsed=0,levelPct=0,visitors=null,serverBorn=null;
 let presenceGlobal=1,presenceRegion=1,presenceLabel="当前区域";
@@ -759,36 +763,47 @@ function morphInto(thing){
  requestAnimationFrame(frame);
 })();
 
-/* ===== speech out (mechanical voice, visitor's language, pitch 0.55) ===== */
+/* ===== speech out (mechanical voice, visitor's language) =====
+   Why entry used to be silent ("这个浏览器没能发出声音"):
+   1. The greeting mp3s were never uploaded to the repo, so
+      /assets/greeting-zh.mp3 404'd online and the fallback had no file.
+   2. The welcome was spoken only after awaiting mic + camera + up to 4s
+      of geolocation, long after the click's user-activation expired, so
+      Android/WebView silently blocked both TTS and audio playback.
+   3. primeSpeech() played the greeting muted on the SAME <audio> element
+      speak() later used; its promise then paused the real welcome.
+   4. TTS went first and mp3 only on failure; engines that fire onstart
+      but produce no sound (no voice pack) never fell back.
+   Now: enter() speaks synchronously inside the click, pre-recorded mp3
+   first for greetings, TTS as fallback with a second plain-voice retry,
+   and a total failure keeps the text ready to replay on the next tap
+   instead of only showing a hint. */
 function primeSpeech(){
- try{
-  if("speechSynthesis" in window){
-   speechSynthesis.resume();speechSynthesis.getVoices();
-   if(!ttsPrimed){
-    ttsPrimed=true;
-    const unlock=new SpeechSynthesisUtterance(" ");
-    unlock.volume=0;unlock.lang=language;
-    speechSynthesis.speak(unlock);
-   }
-  }
- }catch(e){}
- try{
-  if(!audioEl)audioEl=new Audio();
-  audioEl.muted=true;audioEl.src=greetingAudioFor(GREETINGS.zh);
-  const p=audioEl.play();
-  if(p)p.then(()=>{audioEl.pause();audioEl.currentTime=0;audioEl.muted=false})
-        .catch(()=>{audioEl.muted=false});
- }catch(e){}
+ /* Called synchronously inside the enter tap: unlock audio output while
+    user activation is still valid. Never play anything on audioEl here. */
  try{
   if(!audioCtx){
    const Ctor=window.AudioContext||window.webkitAudioContext;
    if(Ctor)audioCtx=new Ctor();
   }
-  if(audioCtx)audioCtx.resume();
+  if(audioCtx){
+   if(audioCtx.state==="suspended")audioCtx.resume();
+   const buf=audioCtx.createBuffer(1,1,22050);
+   const src=audioCtx.createBufferSource();
+   src.buffer=buf;src.connect(audioCtx.destination);src.start(0);
+  }
+ }catch(e){}
+ try{
+  if("speechSynthesis" in window){
+   speechSynthesis.resume();speechSynthesis.getVoices();
+  }
+ }catch(e){}
+ try{
+  if(!audioEl){audioEl=new Audio();audioEl.preload="auto"}
  }catch(e){}
 }
 function speak(text,onDone){
- const fallbackAudio=greetingAudioFor(text);
+ const mp3=greetingAudioFor(text);
  speaking=true;setStatus("speaking");
  let finished=false;const timers=[];
  const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
@@ -798,63 +813,69 @@ function speak(text,onDone){
   speaking=false;lastSpeakEnd=performance.now();
   if(onDone)onDone();
  };
- const playFallback=()=>{
-  if(!fallbackAudio)return false;
-  try{
-   if(!audioEl)audioEl=new Audio();
-   audioEl.muted=false;audioEl.volume=1;audioEl.src=fallbackAudio;
-   audioEl.onended=finish;
-   audioEl.onerror=()=>{finish()};
-   const p=audioEl.play();
-   if(p)p.catch(()=>{finish()});
-   later(finish,40000);
-   return true;
-  }catch(e){return false}
- };
  const giveUp=()=>{
-  setVoiceHint(isZh()?"这个浏览器没能发出声音。"
-                     :"This browser could not start its voice.");
+  /* Keep the line replayable: next nebula tap retries it inside a fresh
+     user gesture, where playback is allowed again. */
+  failedSpeak={text:text,onDone:onDone};
+  setVoiceHint(isZh()?"声音被浏览器拦住了，轻触星云，我再说一次。"
+                     :"The browser blocked my voice — tap the nebula and I will say it again.");
   finish();
  };
- if(!("speechSynthesis" in window)){
-  if(!playFallback())giveUp();
-  return;
- }
- const synth=speechSynthesis;
- let attemptId=0,retried=false;
- const attempt=()=>{
+ const speakTts=()=>{
   if(finished)return;
-  attemptId+=1;const id=attemptId;let started=false;
-  synth.resume();
-  const utter=new SpeechSynthesisUtterance(text);
-  utter.lang=language;utter.pitch=0.55;utter.rate=0.94;utter.volume=1;
-  const voices=synth.getVoices(),prefix=langKey();
-  const voice=voices.find(v=>v.lang.toLowerCase()===language.toLowerCase())||
-              voices.find(v=>v.lang.toLowerCase().startsWith(prefix));
-  if(voice)utter.voice=voice;
-  const failToStart=()=>{
-   if(finished||started||id!==attemptId)return;
-   attemptId+=1;synth.cancel();
-   if(playFallback())return;
-   if(!retried){retried=true;later(attempt,150)}else giveUp();
+  if(!("speechSynthesis" in window)){giveUp();return}
+  const synth=speechSynthesis;
+  let attemptId=0;
+  const attempt=plain=>{
+   if(finished)return;
+   attemptId+=1;const id=attemptId;let started=false;
+   try{synth.resume()}catch(e){}
+   const utter=new SpeechSynthesisUtterance(text);
+   utter.lang=language;utter.volume=1;
+   utter.pitch=plain?1:0.55;utter.rate=plain?1:0.94;
+   if(!plain){
+    const voices=synth.getVoices(),prefix=langKey();
+    const voice=voices.find(v=>v.lang.toLowerCase()===language.toLowerCase())||
+                voices.find(v=>v.lang.toLowerCase().startsWith(prefix));
+    if(voice)utter.voice=voice;
+   }
+   const fail=()=>{
+    if(finished||started||id!==attemptId)return;
+    attemptId+=1;
+    try{synth.cancel()}catch(e){}
+    if(!plain)later(()=>attempt(true),150);else giveUp();
+   };
+   utter.onstart=()=>{
+    if(id!==attemptId)return;
+    started=true;failedSpeak=null;setVoiceHint("");
+    later(finish,Math.min(30000,3000+text.length*380));
+   };
+   utter.onend=()=>{if(id===attemptId&&started)finish()};
+   utter.onerror=()=>{if(id===attemptId&&!started)fail()};
+   try{synth.speak(utter)}catch(e){fail();return}
+   later(fail,1800);
   };
-  utter.onstart=()=>{
-   if(id!==attemptId)return;
-   started=true;
-   later(finish,Math.min(30000,3000+text.length*380));
-  };
-  utter.onend=()=>{if(id===attemptId&&started)finish()};
-  utter.onerror=event=>{
-   if(id!==attemptId)return;
-   if(started){finish();return}
-   if(event.error==="interrupted"||event.error==="canceled")return;
-   failToStart();
-  };
-  synth.speak(utter);
-  later(failToStart,1600);
+  if(synth.speaking||synth.pending){
+   try{synth.cancel()}catch(e){}
+   later(()=>attempt(false),120);
+  }else attempt(false);
  };
- if(synth.speaking||synth.pending){synth.cancel();later(attempt,120)}
- else attempt();
+ if(!mp3){speakTts();return}
+ /* Pre-recorded greeting first: reliable on browsers whose TTS is mute. */
+ try{
+  if(!audioEl)audioEl=new Audio();
+  audioEl.muted=false;audioEl.volume=1;
+  if(!audioEl.src.endsWith(mp3))audioEl.src=mp3;
+  audioEl.currentTime=0;
+  let playing=false;
+  audioEl.onplaying=()=>{playing=true;failedSpeak=null;setVoiceHint("")};
+  audioEl.onended=finish;
+  audioEl.onerror=()=>{if(!playing)speakTts()};
+  const p=audioEl.play();
+  if(p&&p.catch)p.catch(()=>{if(!playing)speakTts()});
+  later(()=>{if(!playing&&!finished)speakTts()},2500);
+  later(finish,40000);
+ }catch(e){speakTts()}
 }
 
 /* ===== speech in: ask once, never re-prompt =====
@@ -1145,36 +1166,14 @@ async function resumeVoice(){
 }
 async function enter(userInitiated){
  if(entering||phase==="live")return;
+ /* Welcome FIRST, synchronously inside the click, before any await:
+    mic/camera/geolocation waits used to outlive the click's user
+    activation, so the browser silently blocked the greeting. Language
+    for the greeting comes from the timezone (instant); geolocation may
+    still refine the language for later replies. */
  primeSpeech();
- entering=true;render();
- try{
-  await requestMic(userInitiated);
- }catch(e){
-  entering=false;gateOpen=true;
-  setPhase("denied");
-  return;
- }
- if(cameraWanted)await requestCameraOnce();
- try{
-  const coords=await new Promise(resolve=>{
-   if(!("geolocation" in navigator))return resolve(null);
-   const timer=setTimeout(()=>resolve(null),4000);
-   navigator.geolocation.getCurrentPosition(
-    pos=>{clearTimeout(timer);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude})},
-    ()=>{clearTimeout(timer);resolve(null)},
-    {timeout:3500,maximumAge:600000});
-  });
-  const detected=(coords&&languageFromCoords(coords.lat,coords.lon))||languageFromTimezone();
-  if(detected)language=detected;
- }catch(e){}
- entering=false;
- phase="live";transitioning=true;
- transitionStart=performance.now();
- addRipple(1.6);
- setTimeout(()=>addRipple(1.2),500);
- setTimeout(()=>{transitioning=false;gateOpen=false;render()},2600);
- document.querySelectorAll("header,footer,#centre").forEach(el=>el.classList.add("enter-rise"));
- let greeting=GREETINGS[langKey()]||GREETINGS.en;
+ const tzLang=languageFromTimezone();
+ if(tzLang)language=tzLang;
  const profile=loadProfile();
  const visits=typeof profile.visits==="number"?profile.visits:0;
  if(typeof profile.name==="string"&&profile.name.trim())
@@ -1183,6 +1182,7 @@ async function enter(userInitiated){
   storedProfile=profile.features;
  if(["calm","happy","tense","sad","excited"].includes(profile.lastEmotion))
   lastEmotion=profile.lastEmotion;
+ let greeting=GREETINGS[langKey()]||GREETINGS.en;
  if(visits>=1&&(storedProfile||visitorName)){
   returning=true;
   const ret=RETURN_GREETINGS[langKey()]||RETURN_GREETINGS.en;
@@ -1201,33 +1201,71 @@ async function enter(userInitiated){
    .replace("Você voltou","Você voltou, "+n)
    .replace("Du bist zurück","Du bist zurück, "+n);
  }
- saveProfile({visits:visits+1,language:language});
  document.documentElement.lang=language;
  setSubtitle(greeting);
- if(!recogSupported)
-  setVoiceHint(isZh()?"这个浏览器听不清文字，但我能听见你的声音和情绪，会回应你。"
-                     :"This browser cannot transcribe words, but I hear your voice and emotion and will reply.");
- render();
- speak(greeting,()=>{
-  if(voiceStopped)return;
+ transitioning=true;transitionStart=performance.now();
+ addRipple(1.6);
+ setTimeout(()=>addRipple(1.2),500);
+ let greetingDone=false,entryReady=false,asked=false;
+ const maybeAsk=()=>{
+  if(asked||!greetingDone||!entryReady||voiceStopped)return;
+  asked=true;
   if(!visitorName){
    awaitingName=true;nameAttempts=0;
    const ask=NAME_ASK[langKey()]||NAME_ASK.en;
    setSubtitle(ask);
    speak(ask,finishTurn);
   }else finishTurn();
- });
+ };
+ speak(greeting,()=>{greetingDone=true;maybeAsk()});
+ entering=true;render();
+ try{
+  await requestMic(userInitiated);
+ }catch(e){
+  entering=false;gateOpen=true;transitioning=false;
+  setPhase("denied");
+  return;
+ }
+ if(cameraWanted)await requestCameraOnce();
+ try{
+  const coords=await new Promise(resolve=>{
+   if(!("geolocation" in navigator))return resolve(null);
+   const timer=setTimeout(()=>resolve(null),4000);
+   navigator.geolocation.getCurrentPosition(
+    pos=>{clearTimeout(timer);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude})},
+    ()=>{clearTimeout(timer);resolve(null)},
+    {timeout:3500,maximumAge:600000});
+  });
+  const detected=(coords&&languageFromCoords(coords.lat,coords.lon))||languageFromTimezone();
+  if(detected)language=detected;
+ }catch(e){}
+ entering=false;
+ phase="live";
+ setTimeout(()=>{transitioning=false;gateOpen=false;render()},2600);
+ document.querySelectorAll("header,footer,#centre").forEach(el=>el.classList.add("enter-rise"));
+ saveProfile({visits:visits+1,language:language});
+ document.documentElement.lang=language;
+ if(!recogSupported&&!failedSpeak)
+  setVoiceHint(isZh()?"这个浏览器听不清文字，但我能听见你的声音和情绪，会回应你。"
+                     :"This browser cannot transcribe words, but I hear your voice and emotion and will reply.");
+ render();
+ entryReady=true;maybeAsk();
 }
 $("enterBtn").onclick=()=>{enter(true)};
 $("retryMic").onclick=()=>{enter(true)};
 $("camToggle").onclick=()=>{cameraWanted=!cameraWanted;render()};
 $("enterTop").onclick=()=>{
- if(phase!=="live"){gateOpen=true;render()}
+ if(phase!=="live"){primeSpeech();gateOpen=true;render()}
  else if(status==="off"){resumeVoice()}
  else stopVoice();
 };
 $("scene").addEventListener("pointerdown",()=>{
  addRipple(1);
+ primeSpeech();
+ if(failedSpeak&&!speaking){
+  const retry=failedSpeak;failedSpeak=null;
+  speak(retry.text,retry.onDone);
+ }
  /* Tapping the nebula never re-requests the microphone; only the
     explicit 重新开启语音 button does. */
 });
