@@ -210,7 +210,7 @@ canvas#strip{height:64px;width:100%;display:block}
    </div>
    <button type="button" class="btn-primary" id="enterBtn">进入我的世界 · 开启麦克风</button>
    <button type="button" class="btn-cam" id="camToggle" aria-pressed="false">摄像头（可选，单独授权）：不开启</button>
-   <p class="gate-warn" id="recogWarn" style="display:none">当前浏览器不支持语音识别，星云仍会随声音律动；用 Chrome 打开可完整对话。</p>
+   <p class="gate-warn" id="recogWarn" style="display:none">星云会随你的声音律动，直接说话就好。</p>
   </div>
  </section>
 </div>
@@ -1001,8 +1001,7 @@ function speakSegment(text,onDone){
  };
  const giveUp=()=>{
   failedSpeak={text:text,onDone:onDone};
-  setVoiceHint(isZh()?"声音被浏览器拦住了，轻触星云，我再说一次。"
-                     :"The browser blocked my voice — tap the nebula and I will say it again.");
+  setVoiceHint(isZh()?"轻触星云，我再说一次。":"Tap the nebula and I will say it again.");
   finish();
  };
  /* Emergency only: TTS never started. Greeting lines have an mp3. */
