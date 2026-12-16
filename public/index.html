@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>试世界</title>
+<style>body{margin:0;background:#05070f;color:#e8ecff;font-family:system-ui;overflow:hidden}canvas#bg{position:fixed;inset:0}#wrap{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}#girl{width:min(420px,80vw);height:min(420px,52vh);filter:drop-shadow(0 0 24px #5f7cff88)}#say{max-width:80vw;text-align:center;font-size:20px}input{width:min(560px,86vw);padding:14px 18px;border-radius:999px;border:1px solid #445;background:#0b1020cc;color:#fff;font-size:16px;outline:none}#meta{position:fixed;right:14px;bottom:34px;text-align:right;font-size:12px;color:#9fb0d8}#voice{position:fixed;left:0;right:0;bottom:0;height:26px;width:100%}button{background:none;border:1px solid #445;color:#cdd8ff;border-radius:999px;padding:6px 14px;cursor:pointer}#stars{position:absolute;top:6vh;display:flex;gap:10px}#stars img{width:54px;height:54px;object-fit:cover;border-radius:50%;box-shadow:0 0 18px #fff8}</style></head>
+<body><canvas id="bg"></canvas><div id="wrap"><div id="stars"></div><canvas id="girl" width="640" height="640"></canvas><div id="say">你好，欢迎来到我的世界</div>
+<input id="in" placeholder="你想告诉我什么？"><div><button id="cam">打开摄像头</button> <button id="mic">声纹</button></div></div>
+<div id="meta"></div><canvas id="voice"></canvas>
+<script>
+const $=id=>document.getElementById(id);let mx=innerWidth/2,my=innerHeight/2;
+addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
+const bg=$('bg'),bx=bg.getContext('2d');let ps=[];
+function rs(){bg.width=innerWidth;bg.height=innerHeight;ps=Array.from({length:220},()=>({x:Math.random()*bg.width,y:Math.random()*bg.height,r:Math.random()*1.6+.3,s:Math.random()*.25}))}rs();addEventListener('resize',rs);
+(function loop(){bx.clearRect(0,0,bg.width,bg.height);bx.fillStyle='#cfe0ff';ps.forEach(p=>{p.y-=p.s;if(p.y<0)p.y=bg.height;bx.globalAlpha=.35+Math.random()*.6;bx.beginPath();bx.arc(p.x,p.y,p.r,0,7);bx.fill()});requestAnimationFrame(loop)})();
+let look={x:0,y:0};
+const gc=$('girl'),gx=gc.getContext('2d');let parts=[];
+function shapePoints(){
+ const pts=[];
+ // hair: flowing strands around head
+ for(let i=0;i<340;i++){const a=Math.PI*(0.05+Math.random()*0.9),r=118+Math.random()*46;
+   const x=320+Math.cos(a+Math.PI)*r*0.92, y=235-Math.sin(a)*r+Math.random()*150;
+   pts.push({x,y,c:['#7dd3fc','#a78bfa','#f0abfc'][i%3],r:1+Math.random()*2.2});}
+ // face oval
+ for(let i=0;i<260;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random());
+   pts.push({x:320+Math.cos(a)*r*88,y:240+Math.sin(a)*r*105,c:['#fde68a','#fbcfe8','#e0e7ff'][i%3],r:.8+Math.random()*1.8});}
+ // body / shoulders dress cone
+ for(let i=0;i<420;i++){const t=Math.random(),y=355+t*240,w=42+t*150;
+   pts.push({x:320+(Math.random()*2-1)*w,y,c:['#38bdf8','#818cf8','#e879f9','#f472b6'][i%4],r:.8+Math.random()*2.4});}
+ // halo ring
+ for(let i=0;i<140;i++){const a=i/140*Math.PI*2;
+   pts.push({x:320+Math.cos(a)*205,y:300+Math.sin(a)*205,c:'#93c5fd',r:1+Math.random()*1.6,halo:a});}
+ return pts.map(p=>({...p,hx:p.x,hy:p.y,x:p.x+(Math.random()-.5)*160,y:p.y+(Math.random()-.5)*160,vx:0,vy:0,ph:Math.random()*6.28}));
+}
+parts=shapePoints();
+function drawGirl(t){
+ const cx=innerWidth/2,cy=innerHeight*.42;let dx=(mx-cx)/innerWidth,dy=(my-cy)/innerHeight;
+ if(Math.abs(dx)<.08&&dy>0&&dy<.3){dx=0;dy=0}
+ look.x+=(Math.max(-1,Math.min(1,dx*2))-look.x)*.06;
+ look.y+=(Math.max(-1,Math.min(1,dy*2))-look.y)*.06;
+ gx.clearRect(0,0,640,640);gx.globalCompositeOperation='lighter';
+ const breathe=Math.sin(t/900)*5, sway=Math.sin(t/1400)*7;
+ for(const p of parts){
+   let hx=p.hx+sway*(p.hy/640)+look.x*14, hy=p.hy+breathe*(p.hy>340?1:.4)+look.y*8;
+   if(p.halo!==undefined){const a=p.halo+t/6000;hx=320+Math.cos(a)*205;hy=300+Math.sin(a)*205}
+   p.vx+=(hx-p.x)*.045;p.vy+=(hy-p.y)*.045;
+   // mouse repel in canvas coords
+   const rect=gc.getBoundingClientRect(),mmx=(mx-rect.left)/rect.width*640,mmy=(my-rect.top)/rect.height*640;
+   const ddx=p.x-mmx,ddy=p.y-mmy,d2=ddx*ddx+ddy*ddy;
+   if(d2<9000&&d2>1){const f=90/d2;p.vx+=ddx*f;p.vy+=ddy*f}
+   p.vx*=.86;p.vy*=.86;p.x+=p.vx;p.y+=p.vy;
+   const tw=.45+.55*Math.abs(Math.sin(t/500+p.ph));
+   gx.globalAlpha=tw;gx.fillStyle=p.c;gx.shadowColor=p.c;gx.shadowBlur=10;
+   gx.beginPath();gx.arc(p.x,p.y,p.r,0,7);gx.fill();
+ }
+ // glowing eyes following mouse, blink occasionally
+ const blink=(t%4200)>4050?.12:1;
+ gx.shadowBlur=22;gx.fillStyle='#fff';gx.globalAlpha=1;
+ for(const ex of [288,352]){gx.beginPath();gx.ellipse(ex+look.x*13,238+look.y*10,7,10*blink,0,0,7);gx.fill()}
+ // smile arc of light
+ gx.strokeStyle='#fbcfe8';gx.lineWidth=3;gx.shadowColor='#f472b6';
+ gx.beginPath();gx.arc(320+look.x*8,272+look.y*6,22,.25*Math.PI,.75*Math.PI);gx.stroke();
+ requestAnimationFrame(drawGirl)}
+requestAnimationFrame(drawGirl);
+function speak(t){$('say').textContent=t;try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}}
+let id=localStorage.getItem('vid');if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('vid',id)}
+const visits=+(localStorage.getItem('visits')||0)+1;localStorage.setItem('visits',visits);
+let meta={visitors:visits,uptime:0,emotions:{}};
+fetch('/api/visit?id='+id).then(r=>r.json()).then(d=>{meta=d;tick()}).catch(()=>tick());
+const t0=Date.now();function tick(){const up=Math.floor(((meta.uptime||0)+Date.now()-t0)/1000);
+ const em=Object.entries(meta.emotions||{}).map(([k,v])=>k+' '+v).join(' · ')||'暂无';
+ $('meta').innerHTML=`运行 ${Math.floor(up/3600)}时${Math.floor(up/60)%60}分${up%60}秒<br>第 ${meta.visitors||visits} 位访客<br>情绪：${em}`;setTimeout(tick,1000)}
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(()=>{},()=>{},{timeout:3000});
+if(visits>1)speak('你回来了。今天想告诉我点什么？');else setTimeout(()=>speak('你好，欢迎来到我的世界。可以打开你的摄像头吗，我想看看你的样子。'),600);
+$('in').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value.trim();e.target.value='';if(!v)return;
+ let r='我听见了。你说的每一句，我都记在星星里。';
+ if(/长什么样|样子/.test(v))r='你希望我是什么样子？';
+ else if(/长发|短发|头发/.test(v)){localStorage.setItem('hair',/长发/.test(v)?'long':'short');parts=shapePoints();r='好，我变成你希望的样子了。下次来，我还是这样。'}
+ else if(/累|难过|伤心|压力/.test(v)){r='先深呼吸。把肩膀放下来，我陪你坐一会儿。';fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'疲惫'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions)}
+ else if(/开心|高兴|快乐/.test(v)){r='真好，你的开心也照亮我了。';fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'开心'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions)}
+ speak(r)});
+$('cam').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:true});const v=document.createElement('video');v.srcObject=s;await v.play();
+ if(confirm('可以拍照放进星星照片墙吗？')){const c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(v,0,0,160,160);const img=document.createElement('img');img.src=c.toDataURL();img.title='点击删除';img.onclick=()=>img.remove();$('stars').appendChild(img)}
+ s.getTracks().forEach(t=>t.stop());speak('我看见你了。今天的你，看起来还不错。');
+ fetch('/api/emotion',{method:'POST',body:JSON.stringify({emotion:'平静'})}).then(x=>x.json()).then(d=>meta.emotions=d.emotions);
+ }catch{speak('没关系，不开摄像头也可以用声纹认你。')}};
+$('mic').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const ac=new AudioContext(),an=ac.createAnalyser();ac.createMediaStreamSource(s).connect(an);
+ const vc=$('voice'),vx=vc.getContext('2d');vc.width=innerWidth;vc.height=26;const data=new Uint8Array(an.frequencyBinCount);
+ (function draw(){an.getByteFrequencyData(data);vx.clearRect(0,0,vc.width,26);vx.fillStyle='#8fb0ff';for(let i=0;i<vc.width;i+=4){const h=data[i%data.length]/255*26;vx.fillRect(i,26-h,2,h)}requestAnimationFrame(draw)})();
+ speak('声纹条亮起来了，我在听。')}catch{speak('麦克风没有打开。')}};
+</script></body></html>
