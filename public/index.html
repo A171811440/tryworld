@@ -65,6 +65,9 @@ h1 .china{letter-spacing:normal}
 #heard{margin:8px 0 0;max-width:576px;font-size:14px;letter-spacing:.1em;color:rgba(255,255,255,.65)}
 #voiceHint{margin:8px 0 0;max-width:448px;font-size:12px;line-height:1.7;letter-spacing:.08em;color:rgba(253,230,138,.85)}
 #subtitle{margin:12px 0 0;max-width:576px;font-size:16px;line-height:1.7;color:rgba(255,255,255,.9)}
+.char{display:inline-block;transition:opacity .35s,transform .35s,filter .35s}
+.char.launched{opacity:0;transform:translateY(-10px) scale(.4) rotate(40deg);filter:blur(2px) brightness(2)}
+.flying-star{position:fixed;z-index:60;pointer-events:none;color:#ffe9a8;text-shadow:0 0 6px #ffd76a,0 0 16px rgba(140,200,255,.9);line-height:1;will-change:transform,opacity}
 video#cam{position:absolute;right:20px;top:112px;width:80px;height:80px;border-radius:50%;border:1px solid rgba(255,255,255,.25);object-fit:cover;opacity:.8;display:none}
 .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 20px}
 #navOverlay{align-items:flex-end;background:rgba(0,0,0,.35);backdrop-filter:blur(2px);padding-bottom:160px}
@@ -501,12 +504,85 @@ function setEmotion(e,report){
  if(report!==false)
   fetch("/api/emotion",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({emotion:EMOTION_LABEL[e]})}).catch(()=>{});
 }
+let subtitleToken=0,heardStarBurst=false;
+function wrapChars(el,text){
+ el.textContent="";
+ for(const ch of text){
+  const sp=document.createElement("span");
+  sp.className="char";sp.textContent=ch;
+  el.appendChild(sp);
+ }
+}
 function setSubtitle(t){
  const el=$("subtitle");
- el.textContent=t;el.style.display=t?"":"none";
+ subtitleToken+=1;
+ if(t)wrapChars(el,t);else el.textContent="";
+ el.style.display=t?"":"none";
  el.classList.remove("fade-in");void el.offsetWidth;el.classList.add("fade-in");
 }
-function setHeard(t){const el=$("heard");el.textContent=t?"听到你说："+t+"…":"";el.style.display=t?"":"none"}
+function setHeard(t){
+ const el=$("heard");
+ if(!t){el.textContent="";el.style.display="none";heardStarBurst=false;return}
+ el.style.display="";
+ wrapChars(el,"听到你说："+t+"…");
+ /* Reached the character count mid-sentence: throw this burst now,
+    do not wait for the pause. Once per burst. */
+ if(t.length>=24&&!heardStarBurst){
+  heardStarBurst=true;
+  throwTextStars(el);
+ }
+}
+/* ===== text -> stars thrown into the nebula =====
+   Triggered when a spoken segment ends (the pause) or a segment hits
+   the character cap (speak() chunks long lines, see splitSpeakText),
+   and when the visitor's interim transcript reaches 24 characters.
+   Each character becomes a glowing star that arcs from its own
+   on-screen position into the nebula centre and dissolves there. */
+function nebulaCentre(){
+ return{x:window.innerWidth/2,
+        y:window.innerHeight*(window.innerWidth<640?0.4:0.43)};
+}
+function throwTextStars(el){
+ if(!el||el.style.display==="none")return;
+ if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const chars=[...el.querySelectorAll(".char:not(.launched)")]
+  .filter(sp=>sp.textContent.trim());
+ if(!chars.length)return;
+ const step=Math.max(1,Math.ceil(chars.length/48));
+ const picked=chars.filter((_,i)=>i%step===0);
+ const centre=nebulaCentre();
+ picked.forEach((sp,i)=>{
+  const r=sp.getBoundingClientRect();
+  if(!r.width&&!r.height)return;
+  const star=document.createElement("span");
+  star.className="flying-star";
+  star.textContent=i%5===4?"✧":"✦";
+  star.style.left=(r.left+r.width/2)+"px";
+  star.style.top=(r.top+r.height/2)+"px";
+  star.style.fontSize=(11+Math.random()*9)+"px";
+  document.body.appendChild(star);
+  const dx=centre.x-(r.left+r.width/2),dy=centre.y-(r.top+r.height/2);
+  const arcX=dx*0.45+(Math.random()-0.5)*90;
+  const arcY=dy*0.45-70-Math.random()*70;
+  const dur=850+Math.random()*450;
+  const anim=star.animate([
+   {transform:"translate(-50%,-50%) scale(.6) rotate(0deg)",opacity:0},
+   {transform:"translate(calc(-50% + "+(dx*0.12)+"px),calc(-50% + "+(dy*0.12-26)+"px)) scale(1.25) rotate(70deg)",opacity:1,offset:0.18},
+   {transform:"translate(calc(-50% + "+arcX+"px),calc(-50% + "+arcY+"px)) scale(1) rotate(180deg)",opacity:1,offset:0.55},
+   {transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(.15) rotate(320deg)",opacity:0}
+  ],{duration:dur,delay:i*22,easing:"cubic-bezier(.3,.6,.4,1)",fill:"forwards"});
+  setTimeout(()=>sp.classList.add("launched"),i*22);
+  anim.onfinish=()=>star.remove();
+  setTimeout(()=>star.remove(),dur+i*22+400);
+ });
+ /* The nebula catches them: a ripple as the first stars land. */
+ setTimeout(()=>addRipple(1.15),780);
+}
+function throwSubtitleStars(){
+ const el=$("subtitle"),token=subtitleToken;
+ throwTextStars(el);
+ setTimeout(()=>{if(subtitleToken===token)setSubtitle("")},420);
+}
 function setVoiceHint(t){const el=$("voiceHint");el.textContent=t;el.style.display=t?"":"none"}
 function setMorphLabel(t){const el=$("morphLabel");el.textContent=t?"粒子拼形 · "+t:"";el.style.display=t?"":"none"}
 function addRipple(strength){
@@ -763,21 +839,42 @@ function morphInto(thing){
  requestAnimationFrame(frame);
 })();
 
-/* ===== speech out (mechanical voice, visitor's language) =====
-   Why entry used to be silent ("这个浏览器没能发出声音"):
-   1. The greeting mp3s were never uploaded to the repo, so
-      /assets/greeting-zh.mp3 404'd online and the fallback had no file.
-   2. The welcome was spoken only after awaiting mic + camera + up to 4s
-      of geolocation, long after the click's user-activation expired, so
-      Android/WebView silently blocked both TTS and audio playback.
-   3. primeSpeech() played the greeting muted on the SAME <audio> element
-      speak() later used; its promise then paused the real welcome.
-   4. TTS went first and mp3 only on failure; engines that fire onstart
-      but produce no sound (no voice pack) never fell back.
-   Now: enter() speaks synchronously inside the click, pre-recorded mp3
-   first for greetings, TTS as fallback with a second plain-voice retry,
-   and a total failure keeps the text ready to replay on the next tap
-   instead of only showing a hint. */
+/* ===== speech out: ONE voice for welcome and dialogue =====
+   The welcome used to play a pre-recorded mp3 (a low recorded voice)
+   while dialogue used browser TTS at pitch 0.55, so entry and chat
+   sounded like two different people. Now every line — greeting, name
+   ask, replies — goes through the same TTS voice with the same
+   mechanical settings (pitch 0.55, rate 0.94). The chosen voice is
+   locked by voiceURI per language so a late-loading voice list cannot
+   swap timbre mid-conversation, and retries reuse the identical
+   settings (the old "plain" pitch-1.0 retry was a third voice).
+   The greeting mp3s remain ONLY as an emergency fallback when TTS
+   demonstrably never starts (no voice pack / blocked): a different
+   voice for one line beats silence, and dialogue keeps retrying TTS. */
+const VOICE_PITCH=0.55,VOICE_RATE=0.94;
+let lockedVoiceURI=null,lockedVoiceLang=null,mp3GreetingPlayed=false;
+function pickVoice(){
+ if(!("speechSynthesis" in window))return null;
+ const voices=speechSynthesis.getVoices();
+ if(!voices.length)return null;
+ if(lockedVoiceLang===language&&lockedVoiceURI){
+  const locked=voices.find(v=>v.voiceURI===lockedVoiceURI);
+  if(locked)return locked;
+ }
+ const prefix=langKey(),exact=language.toLowerCase();
+ const score=v=>{
+  const lang=(v.lang||"").toLowerCase().replace("_","-");
+  let n=0;
+  if(lang===exact)n+=8;else if(lang.startsWith(prefix))n+=4;else return -1;
+  if(v.localService)n+=2;
+  if(v.default)n+=1;
+  return n;
+ };
+ let best=null,bestScore=-1;
+ for(const v of voices){const n=score(v);if(n>bestScore){bestScore=n;best=v}}
+ if(best){lockedVoiceURI=best.voiceURI;lockedVoiceLang=language}
+ return best;
+}
 function primeSpeech(){
  /* Called synchronously inside the enter tap: unlock audio output while
     user activation is still valid. Never play anything on audioEl here. */
@@ -795,87 +892,148 @@ function primeSpeech(){
  }catch(e){}
  try{
   if("speechSynthesis" in window){
-   speechSynthesis.resume();speechSynthesis.getVoices();
+   speechSynthesis.resume();pickVoice();
   }
  }catch(e){}
  try{
   if(!audioEl){audioEl=new Audio();audioEl.preload="auto"}
  }catch(e){}
 }
+/* Long lines are spoken in segments: a segment ends at a sentence
+   pause or at the 36-character cap, whichever comes first, and its
+   subtitle text then turns into stars thrown into the nebula. */
+const SPEAK_CHAR_CAP=36;
+function splitSpeakText(text){
+ const clean=String(text||"").trim();
+ if(!clean)return[];
+ const sentences=clean.match(/[^。！？.!?；;\n]+[。！？.!?；;]?/g)||[clean];
+ const segments=[];
+ for(const raw of sentences){
+  let rest=raw.trim();
+  while(rest.length>SPEAK_CHAR_CAP){
+   let cut=rest.lastIndexOf("，",SPEAK_CHAR_CAP);
+   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf(",",SPEAK_CHAR_CAP);
+   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf("、",SPEAK_CHAR_CAP);
+   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf(" ",SPEAK_CHAR_CAP);
+   if(cut<SPEAK_CHAR_CAP*0.45)cut=SPEAK_CHAR_CAP-1;
+   segments.push(rest.slice(0,cut+1).trim());
+   rest=rest.slice(cut+1).trim();
+  }
+  if(rest)segments.push(rest);
+ }
+ /* Merge tiny fragments into the previous segment. */
+ const merged=[];
+ for(const seg of segments){
+  if(merged.length&&seg.length<6&&merged[merged.length-1].length+seg.length<=SPEAK_CHAR_CAP+6)
+   merged[merged.length-1]+=seg;
+  else merged.push(seg);
+ }
+ return merged.length?merged:[clean];
+}
 function speak(text,onDone){
- const mp3=greetingAudioFor(text);
+ mp3GreetingPlayed=false;
+ const segments=splitSpeakText(text);
+ if(!segments.length){if(onDone)onDone();return}
+ let index=0;
+ const next=()=>{
+  if(voiceStopped||index>=segments.length){if(onDone)onDone();return}
+  const segment=segments[index];index+=1;
+  speakSegment(segment,()=>{
+   /* Emergency mp3 already spoke the whole greeting: do not repeat
+      the remaining segments over it. */
+   if(mp3GreetingPlayed){if(onDone)onDone();return}
+   if(index<segments.length)setTimeout(next,180);
+   else if(onDone)onDone();
+  });
+ };
+ next();
+}
+function speakSegment(text,onDone){
+ setSubtitle(text);
  speaking=true;setStatus("speaking");
  let finished=false;const timers=[];
  const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
- const finish=()=>{
+ const finish=throwStars=>{
   if(finished)return;finished=true;
   timers.forEach(clearTimeout);
   speaking=false;lastSpeakEnd=performance.now();
+  /* Segment spoken (pause reached / char cap hit): its words become
+     stars thrown into the nebula. Blocked speech keeps its text. */
+  if(throwStars)throwSubtitleStars();
   if(onDone)onDone();
  };
  const giveUp=()=>{
-  /* Keep the line replayable: next nebula tap retries it inside a fresh
-     user gesture, where playback is allowed again. */
   failedSpeak={text:text,onDone:onDone};
   setVoiceHint(isZh()?"声音被浏览器拦住了，轻触星云，我再说一次。"
                      :"The browser blocked my voice — tap the nebula and I will say it again.");
   finish();
  };
+ /* Emergency only: TTS never started. Greeting lines have an mp3. */
+ const speakMp3Fallback=()=>{
+  const mp3=greetingAudioFor(text);
+  if(!mp3){giveUp();return}
+  try{
+   if(!audioEl)audioEl=new Audio();
+   audioEl.muted=false;audioEl.volume=1;
+   if(!audioEl.src.endsWith(mp3))audioEl.src=mp3;
+   audioEl.currentTime=0;
+   let playing=false;
+   audioEl.onplaying=()=>{playing=true;mp3GreetingPlayed=true;failedSpeak=null;setVoiceHint("")};
+   audioEl.onended=()=>finish(true);
+   audioEl.onerror=()=>{if(!playing)giveUp()};
+   const pr=audioEl.play();
+   if(pr&&pr.catch)pr.catch(()=>{if(!playing)giveUp()});
+   later(()=>{if(!playing&&!finished)giveUp()},2500);
+   later(()=>finish(true),40000);
+  }catch(e){giveUp()}
+ };
  const speakTts=()=>{
   if(finished)return;
-  if(!("speechSynthesis" in window)){giveUp();return}
+  if(!("speechSynthesis" in window)){speakMp3Fallback();return}
   const synth=speechSynthesis;
   let attemptId=0;
-  const attempt=plain=>{
+  const attempt=()=>{
    if(finished)return;
    attemptId+=1;const id=attemptId;let started=false;
    try{synth.resume()}catch(e){}
    const utter=new SpeechSynthesisUtterance(text);
    utter.lang=language;utter.volume=1;
-   utter.pitch=plain?1:0.55;utter.rate=plain?1:0.94;
-   if(!plain){
-    const voices=synth.getVoices(),prefix=langKey();
-    const voice=voices.find(v=>v.lang.toLowerCase()===language.toLowerCase())||
-                voices.find(v=>v.lang.toLowerCase().startsWith(prefix));
-    if(voice)utter.voice=voice;
-   }
+   utter.pitch=VOICE_PITCH;utter.rate=VOICE_RATE;
+   const voice=pickVoice();
+   if(voice)utter.voice=voice;
    const fail=()=>{
     if(finished||started||id!==attemptId)return;
     attemptId+=1;
     try{synth.cancel()}catch(e){}
-    if(!plain)later(()=>attempt(true),150);else giveUp();
+    if(id<2)later(attempt,200);else speakMp3Fallback();
    };
    utter.onstart=()=>{
     if(id!==attemptId)return;
     started=true;failedSpeak=null;setVoiceHint("");
-    later(finish,Math.min(30000,3000+text.length*380));
+    later(()=>finish(true),Math.min(30000,3000+text.length*380));
    };
-   utter.onend=()=>{if(id===attemptId&&started)finish()};
+   utter.onend=()=>{if(id===attemptId&&started)finish(true)};
    utter.onerror=()=>{if(id===attemptId&&!started)fail()};
    try{synth.speak(utter)}catch(e){fail();return}
-   later(fail,1800);
+   later(fail,2200);
   };
-  if(synth.speaking||synth.pending){
-   try{synth.cancel()}catch(e){}
-   later(()=>attempt(false),120);
-  }else attempt(false);
+  /* If the voice list is still empty, give it a brief moment so the
+     greeting locks the same voice dialogue will use, instead of the
+     browser default for one line and a chosen voice afterwards. */
+  const begin=()=>{
+   if(synth.speaking||synth.pending){
+    try{synth.cancel()}catch(e){}
+    later(attempt,120);
+   }else attempt();
+  };
+  if(!synth.getVoices().length){
+   let began=false;
+   const go=()=>{if(!began){began=true;begin()}};
+   synth.onvoiceschanged=()=>{pickVoice();go()};
+   later(go,600);
+  }else begin();
  };
- if(!mp3){speakTts();return}
- /* Pre-recorded greeting first: reliable on browsers whose TTS is mute. */
- try{
-  if(!audioEl)audioEl=new Audio();
-  audioEl.muted=false;audioEl.volume=1;
-  if(!audioEl.src.endsWith(mp3))audioEl.src=mp3;
-  audioEl.currentTime=0;
-  let playing=false;
-  audioEl.onplaying=()=>{playing=true;failedSpeak=null;setVoiceHint("")};
-  audioEl.onended=finish;
-  audioEl.onerror=()=>{if(!playing)speakTts()};
-  const p=audioEl.play();
-  if(p&&p.catch)p.catch(()=>{if(!playing)speakTts()});
-  later(()=>{if(!playing&&!finished)speakTts()},2500);
-  later(finish,40000);
- }catch(e){speakTts()}
+ speakTts();
 }
 
 /* ===== speech in: ask once, never re-prompt =====
@@ -946,7 +1104,7 @@ function startRecognition(userInitiated){
     if(!result)continue;
     const text=result[0].transcript.trim();
     if(result.isFinal){
-     interim="";setHeard("");setVoiceHint("");restartDelay=300;
+     interim="";throwTextStars($("heard"));setHeard("");setVoiceHint("");restartDelay=300;
      clearTimeout(interimTimer);
      if(text)handleUtterance(text);
     }else if(text)inter=text;
@@ -1271,7 +1429,7 @@ $("scene").addEventListener("pointerdown",()=>{
 });
 if("speechSynthesis" in window){
  speechSynthesis.getVoices();
- speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+ speechSynthesis.onvoiceschanged=()=>{if(!speaking)pickVoice()};
 }
 
 /* ===== clocks, voice level, online visitor count / server uptime ===== */
