@@ -217,15 +217,15 @@ canvas#strip{height:64px;width:100%;display:block}
 
 <footer id="footbar">
  <div class="foot-head">
-  <span><span class="hide-sm">AUDIO VISUALIZATION — </span>声纹 · <span id="stripState">待机</span></span>
+  <span><span class="hide-sm">AUDIO VISUALIZATION — </span><span id="voiceLabel">声纹</span> · <span id="stripState">待机</span></span>
   <span id="footEmotion" aria-live="polite">情绪 · 平静</span>
  </div>
  <canvas id="strip" aria-label="实时声纹波形"></canvas>
  <div class="foot-row">
   <p id="regionPresence">当前区域正在对话 · 1 人<span class="hide-sm"> · © 试世界 TRY THE WORLD</span></p>
   <p class="foot-right">
-   <span class="time-cell"><span>当前位置时间<span class="hide-lg" id="localZone"></span></span><span class="time-val" id="localTime">--:--:--</span></span>
-   <span class="time-cell"><span>会话时间<span class="hide-lg"> SESSION</span></span><span class="time-val" id="sessionTime">00 : 00 : 00</span></span>
+   <span class="time-cell"><span><span id="localLabel">当前位置时间</span><span class="hide-lg" id="localZone"></span></span><span class="time-val" id="localTime">--:--:--</span></span>
+   <span class="time-cell"><span><span id="sessionLabel">会话时间</span><span class="hide-lg"> SESSION</span></span><span class="time-val" id="sessionTime">00 : 00 : 00</span></span>
    <span class="time-cell" id="serverMeta"><span>第 — 位访客</span><span class="time-val" id="serverUptime">--:--:--</span></span>
    <span class="live-dot hide-sm"></span>
    <span class="hide-xl" id="footStatus">等待信号接入</span>
@@ -401,7 +401,49 @@ function keywordEmotion(text){
 /* ===== state ===== */
 let phase="gate",status="idle",emotion="calm",panel="首页";
 let cameraWanted=false,cameraOn=false,gateOpen=true,transitioning=false,entering=false;
-let language=languageFromTimezone()||navigator.language||"zh-CN";
+function detectLanguage(){
+ const tz=languageFromTimezone();if(tz)return tz;
+ const langs=[...(navigator.languages||[]),navigator.language||""];
+ for(const l of langs){const k=String(l).toLowerCase().split("-")[0];
+  if(k==="zh")return"zh-CN";if(k==="ja")return"ja-JP";if(k==="ko")return"ko-KR";}
+ /* Fixed Beijing signal + Chinese UI: never fall through to a WebView's
+    en-US default. English only when the visitor actually speaks it. */
+ return"zh-CN";
+}
+function languageFromUtterance(text){
+ if(/[\u4e00-\u9fff]/.test(text)&&!/[\u3040-\u30ff]/.test(text))return"zh-CN";
+ if(/[\u3040-\u30ff]/.test(text))return"ja-JP";
+ if(/[\uac00-\ud7af]/.test(text))return"ko-KR";
+ return null;
+}
+let language=detectLanguage();
+/* Page text, model reply and voice all use this one language. */
+const UI={
+zh:{nav:["首页","探索","全球信号","城市档案","关于"],enter:"进入试世界 →",reopen:"重新开启语音",closeVoice:"关闭语音",lock:"信号锁定",city:"北京",china:"China",pre:"点击「进入我的世界」，星云会先以你的语言欢迎你，然后持续聆听、回应你。",welcome:"欢迎来到我的世界",can:"能做什么：和星云语音对话，它会记住你的称呼。",perm:"需要权限：麦克风（必需）、定位（判断语言）、摄像头（可选）。",stop:"随时可终止：说「关闭语音」，或在浏览器设置里撤销授权。",enterBtn:"进入我的世界 · 开启麦克风",connecting:"正在接入信号…",camOff:"摄像头（可选，单独授权）：不开启",camOn:"摄像头（可选，单独授权）：已同意开启",denied:"麦克风未开启",deniedBody:"请在浏览器设置里允许麦克风后，再试一次。",retry:"再次开启麦克风",wait:"等待信号接入",listening:"聆听中 · 直接说话",thinking:"星云思考中",speaking:"星云回应中",off:"语音已关闭",locked:"信号已锁定",ready:"信号待接入",standby:"待机",emotion:"情绪",voice:"声纹",local:"当前位置时间",session:"会话时间",visitor:n=>"第 "+n+" 位访客 · 服务器运行",region:(r,n)=>r+"正在对话 · "+n+" 人",global:(g,r,p)=>"全球正在对话 "+g+" 人。\n当前城市信号强度 "+r+"/"+g+" · "+p+"%",emo:{calm:"平静",happy:"愉悦",tense:"紧绷 · 正在安抚",sad:"低落 · 正在温暖",excited:"高涨 · 正在平缓"}},
+en:{nav:["Home","Explore","Global Signal","City File","About"],enter:"Enter TryWorld →",reopen:"Restart voice",closeVoice:"Voice off",lock:"Signal Locked",city:"Beijing",china:"China",pre:"Tap Enter my world — the nebula welcomes you in your language, then keeps listening and replying.",welcome:"Welcome to my world",can:"What it does: talk with the nebula by voice; it remembers your name.",perm:"Permissions: microphone (required), location (for language), camera (optional).",stop:"Stop anytime: say voice off, or revoke permission in browser settings.",enterBtn:"Enter my world · Enable microphone",connecting:"Connecting…",camOff:"Camera (optional, separate consent): off",camOn:"Camera (optional, separate consent): on",denied:"Microphone off",deniedBody:"Allow the microphone in browser settings, then try again.",retry:"Enable microphone again",wait:"Waiting for signal",listening:"Listening · just speak",thinking:"Nebula thinking",speaking:"Nebula replying",off:"Voice off",locked:"Signal locked",ready:"Signal ready",standby:"Standby",emotion:"Emotion",voice:"Voice",local:"Local time",session:"Session",visitor:n=>"Visitor "+n+" · server up",region:(r,n)=>r+" talking now · "+n,global:(g,r,p)=>g+" people talking worldwide.\nCity signal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calm",happy:"Happy",tense:"Tense · soothing",sad:"Low · warming",excited:"Bright · settling"}},
+ja:{nav:["ホーム","探索","世界信号","都市記録","概要"],enter:"試世界へ →",reopen:"音声を再開",closeVoice:"音声オフ",lock:"信号ロック",city:"北京",china:"China",pre:"「私の世界へ」を押すと、星雲があなたの言語で迎え、聞き続け、答えます。",welcome:"私の世界へようこそ",can:"できること：星雲と音声で話し、名前を覚えます。",perm:"権限：マイク（必須）、位置（言語判定）、カメラ（任意）。",stop:"いつでも停止：音声オフと言うか、ブラウザ設定で取り消してください。",enterBtn:"私の世界へ · マイクをオン",connecting:"接続中…",camOff:"カメラ（任意）：オフ",camOn:"カメラ（任意）：オン",denied:"マイクがオフです",deniedBody:"ブラウザ設定でマイクを許可して、もう一度試してください。",retry:"マイクを再度オン",wait:"信号待ち",listening:"聞いています · 話してください",thinking:"星雲が考え中",speaking:"星雲が返答中",off:"音声オフ",locked:"信号ロック済み",ready:"信号待機",standby:"待機",emotion:"感情",voice:"声紋",local:"現在地の時間",session:"セッション",visitor:n=>"訪問者 "+n+" · 稼働中",region:(r,n)=>r+"で対話中 · "+n+"人",global:(g,r,p)=>"世界で対話中 "+g+"人。\n都市信号 "+r+"/"+g+" · "+p+"%",emo:{calm:"平静",happy:"嬉しい",tense:"緊張 · 安抚中",sad:"沈み · 温め中",excited:"高揚 · 落ち着き中"}},
+ko:{nav:["홈","탐색","글로벌 신호","도시 기록","소개"],enter:"시세계 입장 →",reopen:"음성 다시 켜기",closeVoice:"음성 끄기",lock:"신호 고정",city:"베이징",china:"China",pre:"내 세계 입장을 누르면 성운이 당신의 언어로 맞이하고 계속 듣고 답합니다.",welcome:"내 세계에 오신 것을 환영합니다",can:"할 수 있는 것: 성운과 음성 대화, 이름을 기억합니다.",perm:"권한: 마이크(필수), 위치(언어 판단), 카메라(선택).",stop:"언제든 중단: 음성 끄기라고 말하거나 브라우저 설정에서 취소하세요.",enterBtn:"내 세계 입장 · 마이크 켜기",connecting:"연결 중…",camOff:"카메라(선택): 끔",camOn:"카메라(선택): 켬",denied:"마이크가 꺼져 있습니다",deniedBody:"브라우저 설정에서 마이크를 허용한 뒤 다시 시도하세요.",retry:"마이크 다시 켜기",wait:"신호 대기",listening:"듣는 중 · 말씀하세요",thinking:"성운 생각 중",speaking:"성운 응답 중",off:"음성 꺼짐",locked:"신호 고정됨",ready:"신호 대기",standby:"대기",emotion:"감정",voice:"성문",local:"현재 위치 시간",session:"세션",visitor:n=>n+"번째 방문자 · 서버 가동",region:(r,n)=>r+" 대화 중 · "+n+"명",global:(g,r,p)=>"전 세계 대화 중 "+g+"명.\n도시 신호 "+r+"/"+g+" · "+p+"%",emo:{calm:"평온",happy:"기쁨",tense:"긴장 · 달래는 중",sad:"가라앉음 · 따뜻하게",excited:"들뜸 · 가라앉히는 중"}},
+es:{nav:["Inicio","Explorar","Señal global","Ciudad","Acerca"],enter:"Entrar →",reopen:"Reiniciar voz",closeVoice:"Voz apagada",lock:"Señal bloqueada",city:"Pekín",china:"China",pre:"Toca Entrar: la nebulosa te recibe en tu idioma y sigue escuchando.",welcome:"Bienvenido a mi mundo",can:"Qué hace: hablar con la nebulosa; recuerda tu nombre.",perm:"Permisos: micrófono (necesario), ubicación (idioma), cámara (opcional).",stop:"Detén cuando quieras: di voz apagada o revoca el permiso.",enterBtn:"Entrar · Activar micrófono",connecting:"Conectando…",camOff:"Cámara (opcional): apagada",camOn:"Cámara (opcional): encendida",denied:"Micrófono apagado",deniedBody:"Permite el micrófono en ajustes y prueba otra vez.",retry:"Activar micrófono",wait:"Esperando señal",listening:"Escuchando · habla",thinking:"Pensando",speaking:"Respondiendo",off:"Voz apagada",locked:"Señal bloqueada",ready:"Señal lista",standby:"En espera",emotion:"Emoción",voice:"Voz",local:"Hora local",session:"Sesión",visitor:n=>"Visitante "+n+" · servidor",region:(r,n)=>r+" hablando · "+n,global:(g,r,p)=>g+" hablando en el mundo.\nSeñal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calma",happy:"Alegría",tense:"Tensión",sad:"Bajo",excited:"Energía"}},
+fr:{nav:["Accueil","Explorer","Signal mondial","Ville","À propos"],enter:"Entrer →",reopen:"Relancer la voix",closeVoice:"Voix coupée",lock:"Signal verrouillé",city:"Pékin",china:"China",pre:"Touchez Entrer : la nébuleuse vous accueille dans votre langue.",welcome:"Bienvenue dans mon monde",can:"Fonction : parler à la nébuleuse ; elle retient votre nom.",perm:"Autorisations : micro (requis), position (langue), caméra (optionnel).",stop:"Arrêt à tout moment : dites voix coupée ou révoquez l'autorisation.",enterBtn:"Entrer · Activer le micro",connecting:"Connexion…",camOff:"Caméra (optionnel) : off",camOn:"Caméra (optionnel) : on",denied:"Micro coupé",deniedBody:"Autorisez le micro dans les réglages, puis réessayez.",retry:"Activer le micro",wait:"Attente du signal",listening:"Écoute · parlez",thinking:"Réflexion",speaking:"Réponse",off:"Voix coupée",locked:"Signal verrouillé",ready:"Signal prêt",standby:"Veille",emotion:"Émotion",voice:"Voix",local:"Heure locale",session:"Session",visitor:n=>"Visiteur "+n+" · serveur",region:(r,n)=>r+" en dialogue · "+n,global:(g,r,p)=>g+" en dialogue dans le monde.\nSignal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calme",happy:"Joie",tense:"Tension",sad:"Bas",excited:"Élan"}},
+de:{nav:["Start","Entdecken","Globales Signal","Stadt","Über"],enter:"Eintreten →",reopen:"Stimme neu starten",closeVoice:"Stimme aus",lock:"Signal gesperrt",city:"Peking",china:"China",pre:"Tippe auf Eintreten — der Nebel begrüßt dich in deiner Sprache.",welcome:"Willkommen in meiner Welt",can:"Funktion: mit dem Nebel sprechen; er merkt sich deinen Namen.",perm:"Rechte: Mikrofon (nötig), Standort (Sprache), Kamera (optional).",stop:"Jederzeit stoppen: Stimme aus sagen oder Recht entziehen.",enterBtn:"Eintreten · Mikrofon an",connecting:"Verbinden…",camOff:"Kamera (optional): aus",camOn:"Kamera (optional): an",denied:"Mikrofon aus",deniedBody:"Erlaube das Mikrofon in den Einstellungen und versuche es erneut.",retry:"Mikrofon erneut an",wait:"Warte auf Signal",listening:"Höre zu · sprich",thinking:"Denkt nach",speaking:"Antwortet",off:"Stimme aus",locked:"Signal gesperrt",ready:"Signal bereit",standby:"Bereit",emotion:"Gefühl",voice:"Stimme",local:"Ortszeit",session:"Sitzung",visitor:n=>"Besucher "+n+" · Server",region:(r,n)=>r+" im Gespräch · "+n,global:(g,r,p)=>g+" weltweit im Gespräch.\nSignal "+r+"/"+g+" · "+p+"%",emo:{calm:"Ruhig",happy:"Froh",tense:"Angespannt",sad:"Niedrig",excited:"Lebhaft"}},
+pt:{nav:["Início","Explorar","Sinal global","Cidade","Sobre"],enter:"Entrar →",reopen:"Reiniciar voz",closeVoice:"Voz desligada",lock:"Sinal travado",city:"Pequim",china:"China",pre:"Toque em Entrar: a nebulosa recebe você no seu idioma.",welcome:"Bem-vindo ao meu mundo",can:"Função: falar com a nebulosa; ela lembra seu nome.",perm:"Permissões: microfone (necessário), localização (idioma), câmera (opcional).",stop:"Pare quando quiser: diga voz desligada ou revogue a permissão.",enterBtn:"Entrar · Ligar microfone",connecting:"Conectando…",camOff:"Câmera (opcional): desligada",camOn:"Câmera (opcional): ligada",denied:"Microfone desligado",deniedBody:"Permita o microfone nas configurações e tente de novo.",retry:"Ligar microfone",wait:"Aguardando sinal",listening:"Ouvindo · fale",thinking:"Pensando",speaking:"Respondendo",off:"Voz desligada",locked:"Sinal travado",ready:"Sinal pronto",standby:"Espera",emotion:"Emoção",voice:"Voz",local:"Hora local",session:"Sessão",visitor:n=>"Visitante "+n+" · servidor",region:(r,n)=>r+" conversando · "+n,global:(g,r,p)=>g+" conversando no mundo.\nSinal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calma",happy:"Alegria",tense:"Tensão",sad:"Baixo",excited:"Energia"}}};
+const ui=()=>UI[langKey()]||UI.zh;
+function applyI18n(){
+ const t=ui();document.documentElement.lang=language;
+ document.querySelectorAll("nav button").forEach((b,i)=>{const idx=NAV_ITEMS.indexOf(b.dataset.nav);if(idx>=0)b.textContent=t.nav[idx]});
+ const h=document.querySelector("#headline .l1");if(h)h.textContent=t.lock;
+ const l2=document.querySelector("#headline .l2");if(l2)l2.innerHTML=t.city+' <span class="china">'+t.china+"</span>";
+ $("preHint").textContent=t.pre;
+ const gt=document.querySelector(".gate-title");if(gt)gt.textContent=t.welcome;
+ const gl=document.querySelectorAll(".gate-lines p");
+ if(gl[0])gl[0].textContent=t.can;if(gl[1])gl[1].textContent=t.perm;if(gl[2])gl[2].textContent=t.stop;
+ const dt=document.querySelector(".denied-title");if(dt)dt.textContent=t.denied;
+ const db=document.querySelector(".denied-body");if(db)db.textContent=t.deniedBody;
+ $("retryMic").textContent=t.retry;
+ $("voiceLabel").textContent=t.voice;$("localLabel").textContent=t.local;$("sessionLabel").textContent=t.session;
+ if(visitors)$("serverMeta").firstElementChild.textContent=t.visitor(visitors);
+ render();
+}
 const recogSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
 let level=0,mood="calm",speaking=false,listening=false,busy=false;
 let ripples=[],freqData=null,analyser=null,micStream=null,camStream=null,recog=null,recogWanted=false;
@@ -448,28 +490,29 @@ function saveProfile(patch){
 
 /* ===== UI rendering ===== */
 function statusLabelText(){
- if(phase!=="live")return"等待信号接入";
- return status==="listening"?"聆听中 · 直接说话":status==="thinking"?"星云思考中":
-  status==="speaking"?"星云回应中":status==="off"?"语音已关闭":"信号已锁定";
+ const t=ui();
+ if(phase!=="live")return t.wait;
+ return status==="listening"?t.listening:status==="thinking"?t.thinking:
+  status==="speaking"?t.speaking:status==="off"?t.off:t.locked;
 }
 function render(){
  const live=phase==="live";
  $("readyLive").textContent=live?"LIVE":"READY";
  $("signalLine").textContent=live?"SIGNAL LOCKED — BEIJING, CHINA":"SIGNAL READY — BEIJING, CHINA";
- $("signalZh").textContent=live?"信号已锁定":"信号待接入";
+ $("signalZh").textContent=live?ui().locked:ui().ready;
  $("preHint").style.display=live?"none":"";
  $("liveInfo").style.display=live?"":"none";
  $("statusLabel").textContent=statusLabelText();
  $("statusLabel").style.color=EMOTION_TINT[emotion].accent;
  $("footStatus").textContent=statusLabelText();
- $("sigStatus").textContent=live?"已锁定 LOCKED":"待接入";
- $("sigEmotion").textContent=EMOTION_LABEL[emotion];
- $("footEmotion").textContent="情绪 · "+EMOTION_LABEL[emotion];
+ $("sigStatus").textContent=live?ui().locked:ui().ready;
+ $("sigEmotion").textContent=ui().emo[emotion];
+ $("footEmotion").textContent=ui().emotion+" · "+ui().emo[emotion];
  $("footEmotion").style.color=EMOTION_TINT[emotion].accent;
- $("stripState").textContent=live?"LIVE":"待机";
+ $("stripState").textContent=live?"LIVE":ui().standby;
  $("tint").style.background="radial-gradient(ellipse 90% 70% at 50% 42%, transparent 40%, "+EMOTION_TINT[emotion].vignette+" 100%)";
  $("headline").style.filter="drop-shadow(0 0 16px "+EMOTION_TINT[emotion].glow+") drop-shadow(0 0 48px "+EMOTION_TINT[emotion].vignette+")";
- $("enterTop").textContent=!live?"进入试世界 →":status==="off"?"重新开启语音":"关闭语音";
+ $("enterTop").textContent=!live?ui().enter:status==="off"?ui().reopen:ui().closeVoice;
  const gate=$("gate");
  gate.style.display=(gateOpen||transitioning)?"flex":"none";
  gate.classList.toggle("transitioning",transitioning);
@@ -477,8 +520,8 @@ function render(){
  $("gateView").style.display=phase==="denied"?"none":"";
  $("enterBtn").disabled=entering;
  $("retryMic").disabled=entering;
- $("enterBtn").textContent=entering?"正在接入信号…":"进入我的世界 · 开启麦克风";
- $("camToggle").textContent="摄像头（可选，单独授权）："+(cameraWanted?"已同意开启":"不开启");
+ $("enterBtn").textContent=entering?ui().connecting:ui().enterBtn;
+ $("camToggle").textContent=cameraWanted?ui().camOn:ui().camOff;
  $("camToggle").classList.toggle("on",cameraWanted);
  $("camToggle").setAttribute("aria-pressed",String(cameraWanted));
  $("recogWarn").style.display=recogSupported?"none":"";
@@ -491,7 +534,7 @@ function render(){
  if(panel==="全球信号"){
   const g=Math.max(1,presenceGlobal),r=Math.min(g,Math.max(1,presenceRegion));
   const pct=Math.round(r/g*100);
-  info={title:"全球信号",body:"全球正在对话 "+g+" 人。\n当前城市信号强度 "+r+"/"+g+" · "+pct+"%"};
+  info={title:ui().nav[2],body:ui().global(g,r,pct)};
  }
  $("navOverlay").style.display=info?"flex":"none";
  if(info){$("navTitle").textContent=info.title;$("navBody").style.whiteSpace="pre-line";$("navBody").textContent=info.body}
@@ -677,7 +720,7 @@ function morphInto(thing){
   let weighted=0,total=0;
   for(let i=0;i<freq.length;i++){weighted+=i*freq[i];total+=freq[i]}
   const centroid=total>0?weighted/total/freq.length:0;
-  const voiced=rms>0.018&&!speaking;
+  const voiced=rms>0.011&&!speaking;
   level=lerp(level,clamp01(rms*6),0.35);
   if(voiced&&!wasVoiced)addRipple(0.8);
   wasVoiced=voiced;
@@ -685,7 +728,7 @@ function morphInto(thing){
      to voice + emotion instead of staying silent. */
   if(phase==="live"&&!busy&&!speaking&&status!=="off"&&now-lastSpeakEnd>700){
    if(voiced){voicedMs+=90;lastVoicedAt=now}
-   else if(voicedMs>650&&now-lastVoicedAt>2100&&now-lastSubmitAt>4000&&!interim){
+   else if(!recFallbackActive&&voicedMs>650&&now-lastVoicedAt>2100&&now-lastSubmitAt>4000&&!interim){
     voicedMs=0;handleUtterance("__VOICE_ONLY__");
    }
   }else if(!voiced&&now-lastVoicedAt>6000)voicedMs=0;
@@ -839,19 +882,10 @@ function morphInto(thing){
  requestAnimationFrame(frame);
 })();
 
-/* ===== speech out: ONE voice for welcome and dialogue =====
-   The welcome used to play a pre-recorded mp3 (a low recorded voice)
-   while dialogue used browser TTS at pitch 0.55, so entry and chat
-   sounded like two different people. Now every line — greeting, name
-   ask, replies — goes through the same TTS voice with the same
-   mechanical settings (pitch 0.55, rate 0.94). The chosen voice is
-   locked by voiceURI per language so a late-loading voice list cannot
-   swap timbre mid-conversation, and retries reuse the identical
-   settings (the old "plain" pitch-1.0 retry was a third voice).
-   The greeting mp3s remain ONLY as an emergency fallback when TTS
-   demonstrably never starts (no voice pack / blocked): a different
-   voice for one line beats silence, and dialogue keeps retrying TTS. */
-const VOICE_PITCH=0.55,VOICE_RATE=0.94;
+/* Speech out: server TTS lively young-male voice first (welcome+replies
+   identical), browser male TTS pitch1.12/rate1.05 fallback, greeting mp3
+   only if both never start. */
+const VOICE_PITCH=1.12,VOICE_RATE=1.05;
 let lockedVoiceURI=null,lockedVoiceLang=null,mp3GreetingPlayed=false;
 function pickVoice(){
  if(!("speechSynthesis" in window))return null;
@@ -868,6 +902,9 @@ function pickVoice(){
   if(lang===exact)n+=8;else if(lang.startsWith(prefix))n+=4;else return -1;
   if(v.localService)n+=2;
   if(v.default)n+=1;
+  const nm=(v.name||"").toLowerCase();
+  if(/male|man|boy|yunxi|yunyang|yunfeng|kangkang|david|daniel|alex|echo|fable|男/.test(nm))n+=6;
+  if(/female|woman|girl|xiaoxiao|xiaoyi|huihui|zira|samantha|nova|shimmer|女/.test(nm))n-=6;
   return n;
  };
  let best=null,bestScore=-1;
@@ -1033,7 +1070,31 @@ function speakSegment(text,onDone){
    later(go,600);
   }else begin();
  };
- speakTts();
+ /* Server TTS first: one lively young-male voice for welcome + replies.
+    Browser male TTS (pitch 1.12) only if the server voice fails. */
+ (async()=>{
+  try{
+   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),12000);
+   const resp=await fetch("/api/tts",{method:"POST",signal:ctrl.signal,
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({text:text,language:language})});
+   clearTimeout(to);
+   if(!resp.ok)throw new Error("tts "+resp.status);
+   const blob=await resp.blob();
+   if(finished||voiceStopped)return;
+   if(!audioEl)audioEl=new Audio();
+   const url=URL.createObjectURL(blob);
+   audioEl.src=url;audioEl.muted=false;audioEl.volume=1;
+   let playing=false;
+   audioEl.onplaying=()=>{playing=true;failedSpeak=null;setVoiceHint("")};
+   audioEl.onended=()=>{URL.revokeObjectURL(url);finish(true)};
+   audioEl.onerror=()=>{URL.revokeObjectURL(url);if(!playing)speakTts()};
+   const pr=audioEl.play();
+   if(pr&&pr.catch)pr.catch(()=>{if(!playing)speakTts()});
+   later(()=>{if(!playing&&!finished)speakTts()},3500);
+   later(()=>finish(true),40000);
+  }catch(e){if(!finished)speakTts()}
+ })();
 }
 
 /* ===== speech in: ask once, never re-prompt =====
@@ -1089,7 +1150,7 @@ function startRecognition(userInitiated){
   if(micPermState==="prompt"&&phase==="live")
    setVoiceHint(isZh()?"麦克风已开启，我听你的声音和情绪回应；浏览器里选「始终允许」后可开启文字识别。"
                       :"Microphone is on; I answer your voice and emotion. Choose always-allow in the browser to enable transcription.");
-  if(phase==="live"&&status!=="off")setStatus("listening");
+  if(phase==="live"&&status!=="off"){setStatus("listening");startRecorderFallback()}
   return false;
  }
  if(!recog){
@@ -1158,7 +1219,63 @@ function startRecognition(userInitiated){
  setStatus("listening");
  return true;
 }
+/* ===== MediaRecorder fallback (Android WebView has no SpeechRecognition,
+   or permission state blocks it): record with the already-granted mic,
+   VAD-segment on silence, upload to server /api/transcribe (Whisper). ===== */
+let recFallbackActive=false,recorder=null,recChunks=[],recSegOnset=0,recLastVoice=0,recStartedAt=0,recTimer=null,recUploading=false,recFailures=0;
+function recMime(){const c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+ return c.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||"";}
+function startRecorderFallback(){
+ if(recFallbackActive||voiceStopped||!micStream||!window.MediaRecorder||recFailures>=3)return false;
+ try{
+  const mime=recMime();
+  recorder=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined);
+ }catch(e){return false}
+ recChunks=[];recSegOnset=0;recStartedAt=Date.now();recFallbackActive=true;
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
+ recorder.onstop=()=>{const chunks=recChunks;recChunks=[];
+  if(recSegOnset&&chunks.length)uploadRecording(new Blob(chunks,{type:recorder.mimeType||"audio/webm"}));
+  recSegOnset=0;
+  if(recFallbackActive&&!busy&&!speaking&&!voiceStopped&&phase==="live")startRecorderFallback();
+  else recFallbackActive=false;};
+ try{recorder.start(250)}catch(e){recFallbackActive=false;return false}
+ clearInterval(recTimer);
+ recTimer=setInterval(()=>{
+  if(!recFallbackActive||busy||speaking||voiceStopped)return;
+  const now=Date.now();
+  if(level>0.14){if(!recSegOnset)recSegOnset=now;recLastVoice=now;setHeard(isZh()?"正在听你说…":"Listening…")}
+  const segLen=recSegOnset?now-recSegOnset:0;
+  if((recSegOnset&&now-recLastVoice>1300&&segLen>700)||segLen>20000||(!recSegOnset&&now-recStartedAt>15000)){
+   clearInterval(recTimer);
+   try{recorder.stop()}catch(e){recFallbackActive=false}
+  }
+ },100);
+ listening=true;
+ return true;
+}
+async function uploadRecording(blob){
+ if(recUploading||blob.size<3000)return;
+ recUploading=true;setStatus("thinking");
+ try{
+  const resp=await fetch("/api/transcribe?language="+encodeURIComponent(language),
+   {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob});
+  if(!resp.ok)throw new Error("stt "+resp.status);
+  const data=await resp.json();recFailures=0;
+  const text=String(data.text||"").trim();
+  recUploading=false;
+  if(text.length>=1){setHeard(text);handleUtterance(text);return}
+ }catch(e){recFailures+=1}
+ recUploading=false;
+ if(recFailures>=3)setVoiceHint(isZh()?"转写暂时不可用，我先听你的声音和情绪回应。":"Transcription unavailable; I will answer your voice and emotion.");
+ if(!busy&&phase==="live"&&status!=="off")handleUtterance("__VOICE_ONLY__");
+}
+function stopRecorderFallback(){
+ recFallbackActive=false;clearInterval(recTimer);
+ if(recorder&&recorder.state!=="inactive"){recSegOnset=0;try{recorder.stop()}catch(e){}}
+ recorder=null;
+}
 function stopRecognition(){
+ stopRecorderFallback();
  recogWanted=false;listening=false;
  clearTimeout(interimTimer);
  clearTimeout(recogRestartTimer);recogRestartTimer=null;
@@ -1188,7 +1305,7 @@ function finishTurn(){
  if(status==="off"||voiceStopped)return;
  /* Never (re)start recognition from a reply cycle if it was refused or
     permission is not persisted; startRecognition enforces that. */
- startRecognition(false);
+ if(!startRecognition(false))startRecorderFallback();
 }
 
 /* ===== one conversational turn =====
@@ -1202,6 +1319,7 @@ async function handleUtterance(text){
   return;
  }
  lastSubmitAt=performance.now();voicedMs=0;
+ if(text!=="__VOICE_ONLY__"){const ul=languageFromUtterance(text);if(ul&&ul!==language){language=ul;applyI18n()}}
  const normalized=text.replace(/[\s，。！？,.!?]/g,"");
  if(/关闭语音|停止说话|安静一下|voiceoff|stoptalking/i.test(normalized)){
   stopVoice();return;
@@ -1330,8 +1448,7 @@ async function enter(userInitiated){
     for the greeting comes from the timezone (instant); geolocation may
     still refine the language for later replies. */
  primeSpeech();
- const tzLang=languageFromTimezone();
- if(tzLang)language=tzLang;
+ language=detectLanguage();applyI18n();
  const profile=loadProfile();
  const visits=typeof profile.visits==="number"?profile.visits:0;
  if(typeof profile.name==="string"&&profile.name.trim())
@@ -1394,8 +1511,8 @@ async function enter(userInitiated){
     ()=>{clearTimeout(timer);resolve(null)},
     {timeout:3500,maximumAge:600000});
   });
-  const detected=(coords&&languageFromCoords(coords.lat,coords.lon))||languageFromTimezone();
-  if(detected)language=detected;
+  const detected=(coords&&languageFromCoords(coords.lat,coords.lon))||detectLanguage();
+  if(detected&&detected!==language){language=detected;applyI18n()}
  }catch(e){}
  entering=false;
  phase="live";
@@ -1404,8 +1521,8 @@ async function enter(userInitiated){
  saveProfile({visits:visits+1,language:language});
  document.documentElement.lang=language;
  if(!recogSupported&&!failedSpeak)
-  setVoiceHint(isZh()?"这个浏览器听不清文字，但我能听见你的声音和情绪，会回应你。"
-                     :"This browser cannot transcribe words, but I hear your voice and emotion and will reply.");
+  setVoiceHint(isZh()?"直接说话，我录下来转成文字听你说。"
+                     :"Just speak — I record and transcribe your words.");
  render();
  entryReady=true;maybeAsk();
 }
@@ -1459,7 +1576,7 @@ try{
 }catch(e){}
 fetch("/api/visit?id="+encodeURIComponent(vid)).then(r=>r.json()).then(d=>{
  visitors=d.visitors;serverBorn=Date.now()-d.uptime;
- $("serverMeta").firstElementChild.textContent="第 "+visitors+" 位访客 · 服务器运行";
+ $("serverMeta").firstElementChild.textContent=ui().visitor(visitors);
 }).catch(()=>{});
 /* Presence: current region + global talking counts. Region is derived
    locally from timezone/language only — no coordinates are sent/stored.
@@ -1482,7 +1599,7 @@ function applyPresence(d){
  if(d&&typeof d.regionCount==="number")presenceRegion=Math.max(1,d.regionCount);
  if(presenceRegion>presenceGlobal)presenceGlobal=presenceRegion;
  const el=$("regionPresence");
- el.firstChild.textContent="当前区域正在对话 · "+presenceRegion+" 人";
+ el.firstChild.textContent=ui().region(presenceLabel,presenceRegion);
  if(panel==="全球信号")render();
 }
 function heartbeatPresence(){
@@ -1495,6 +1612,7 @@ heartbeatPresence();
 setInterval(heartbeatPresence,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)heartbeatPresence()});
 window.addEventListener("pagehide",()=>{stopRecognition();stopTracks()});
+applyI18n();
 loadProfile(); /* migrate old tw-name/tw-mood into tryworld-voiceprint early */
 render();
 </script>
