@@ -307,6 +307,9 @@
   <button class="ctl invite" id="compassBtn" type="button" aria-label="用手机朝向看星座" title="抬头看星座">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>
   </button>
+  <button class="ctl off" id="constBtn" type="button" aria-label="星座开或关" title="星座" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><path d="M5 19l4.5-6L14 15l5-8"/><circle cx="5" cy="19" r="1.1"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14" cy="15" r="1.1"/><circle cx="19" cy="7" r="1.3"/><path class="slash" d="M4 4l16 16"/></svg>
+  </button>
   <button class="ctl" id="weatherBtn" type="button" aria-label="天气模拟预览" title="天气模拟预览" aria-expanded="false">
     <svg viewBox="0 0 24 24"><path d="M3 8h9.5a2.5 2.5 0 1 0-2.4-3.2"/><path d="M2 12.5h13.5a2.5 2.5 0 1 1-2.4 3.2"/><path d="M4 17h6"/></svg>
   </button>
@@ -373,7 +376,7 @@ var S = {
   px:-9999, py:-9999, pDown:false,
   viewAz:180, viewAlt:38, viewAzT:180, viewAltT:38,
   orientOn:false, orientSeen:false, viewTouched:false,
-  skyFocus:0, focusDx:0, focusDy:0
+  skyFocus:0, focusDx:0, focusDy:0, showConst:false, constFade:0
 };
 function setMode(m){
   /* mode drives the waveform colour and the nebula's mood; thinking
@@ -1100,7 +1103,7 @@ function fetchKp(){
   .catch(function(){}); }
 fetchKp(); setInterval(fetchKp,1800000); setInterval(applyKp,300000);
 
-/* local time + time together, bottom right */
+/* dialogue time only — no wall-clock display anywhere */
 function tickClocks(){
   if(LOC.enteredAt){
     var sec=Math.floor((Date.now()-LOC.enteredAt)/1000);
@@ -2758,8 +2761,22 @@ document.getElementById("enterMic").addEventListener("click", function(){
     hint("这个浏览器不支持麦克风，换个浏览器试试");
   }
 });
+var constBtn=document.getElementById("constBtn");
+function setConstellations(on){
+  S.showConst=!!on;
+  constBtn.classList.toggle("off",!S.showConst);
+  constBtn.setAttribute("aria-pressed",S.showConst?"true":"false");
+  if(!S.showConst){
+    document.getElementById("skyName").textContent="";
+    document.getElementById("skySub").textContent="";
+  }
+}
+constBtn.addEventListener("click", function(){
+  initAudio(); setConstellations(!S.showConst);
+  hint(S.showConst?"星座亮起来了":"星座先藏起来");
+});
 document.getElementById("compassBtn").addEventListener("click", function(){
-  initAudio(); enableOrientation();
+  initAudio(); setConstellations(true); enableOrientation();
   maybeAnnounceShower();   /* raising the phone to the sky: name the shower */
 });
 /* weather simulation preview: the wind button opens the picker,
@@ -2947,7 +2964,7 @@ function frame(now){
     var cand=activeConst||nearestConst;
     var dCand=cand?angDist(cand.cAz,cand.cAlt,S.viewAz,S.viewAlt):999;
     var fTarget=0;
-    if(S.orientOn && cand && cand.cAlt>-2){
+    if(S.showConst && S.orientOn && cand && cand.cAlt>-2){
       var ff=Math.max(0,Math.min(1,(34-dCand)/(34-16))); /* full inside 16°, gone by 34° */
       fTarget=ff*ff*(3-2*ff);
     }
@@ -2982,12 +2999,19 @@ function frame(now){
   S.think+=(thinkT-S.think)*(1-Math.exp(-dt*(thinkT>S.think?3.4:2.4)));
   if(Math.abs(thinkT-S.think)<0.002) S.think=thinkT;
   var think=S.think;
+  S.constFade+=((S.showConst?1:0)-S.constFade)*(1-Math.exp(-dt*2.6));
   breathPhase+=dt*(Math.PI*2/(5.2+2.4*nf))*(1+think*1.5);
   var breath = 1 + Math.sin(breathPhase)*(0.028+think*0.04)*(1-0.35*nf);
   var modeScale = 1-0.13*think;
   S.entryScale += ((S.entered?1:0.84)-S.entryScale)*0.02;
   var scale = R*S.zoom*breath*modeScale*(1+S.levelSm*0.30*(1-0.25*nf))*S.density*S.entryScale*nebRecede;
   var cx = CX + S.parX*-16, cy = CY + S.parY*-11;
+  /* a small black hole deep in the nebula, slowly orbiting the core;
+     restrained — a dark point with a warm accretion glow, never the hero */
+  var bhAng=t*0.045+2.2;
+  var bhx=cx+Math.cos(bhAng)*R*0.36*nebRecede,
+      bhy=cy+Math.sin(bhAng)*R*0.21*nebRecede,
+      bhR=Math.max(7,R*0.052)*nebRecede;
   var cosY=Math.cos(S.rotY), sinY=Math.sin(S.rotY);
   var cosX=Math.cos(S.rotX), sinX=Math.sin(S.rotX);
   var swirl = S.mid*0.35 + think*1.15;
@@ -3113,6 +3137,16 @@ function frame(now){
       var pd=Math.sqrt(pd2), push=(1-pd/partR)*(S.pDown?34:13);
       sx2+=pdx/pd*push; sy2+=pdy/pd*push;
     }
+    /* the black hole gently bends nearby particles into a spiral;
+       while thinking, the pull deepens — thoughts being drawn in */
+    var bhdx=bhx-sx2, bhdy=bhy-sy2, bhd2=bhdx*bhdx+bhdy*bhdy;
+    var bhInf=R*0.62*nebRecede;
+    if(bhd2<bhInf*bhInf && bhd2>4 && morph<0.6){
+      var bhd=Math.sqrt(bhd2), bhk=Math.pow(1-bhd/bhInf,2)*(1-morph);
+      var pull=bhk*(7+think*30), swirlAmt=bhk*(11+think*34);
+      sx2+=bhdx/bhd*pull - bhdy/bhd*swirlAmt;
+      sy2+=bhdy/bhd*pull + bhdx/bhd*swirlAmt;
+    }
     for(var ri2=0;ri2<ripples.length;ri2++){
       var rp=ripples[ri2], rage=(now-rp.t0)/1000;
       if(rage>1.6) continue;
@@ -3135,6 +3169,50 @@ function frame(now){
   }
   ctx.globalAlpha=1;
 
+
+  /* the black hole itself: black horizon, thin photon ring, and a
+     tilted accretion disc whose bright side turns slowly; infalling
+     sparks spiral in, faster and brighter while thinking */
+  (function(){
+    var discSpin=t*(0.55+think*1.5);
+    ctx.globalCompositeOperation="lighter";
+    var bhGlow=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*4.6);
+    bhGlow.addColorStop(0,"rgba(255,196,150,"+((0.13+think*0.13)*nebDim)+")");
+    bhGlow.addColorStop(0.45,"rgba(190,160,255,"+((0.05+think*0.05)*nebDim)+")");
+    bhGlow.addColorStop(1,"rgba(160,150,255,0)");
+    ctx.fillStyle=bhGlow;
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*4.6,0,Math.PI*2); ctx.fill();
+    for(var di=0;di<3;di++){
+      var dr=bhR*(1.55+di*0.42);
+      ctx.strokeStyle="rgba("+(255-di*22)+","+(205-di*28)+","+(160+di*30)+","+
+        ((0.30-di*0.08+think*0.16)*nebDim)+")";
+      ctx.lineWidth=bhR*(0.30-di*0.07);
+      ctx.beginPath();
+      ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15,discSpin+di*1.15+Math.PI*1.45);
+      ctx.stroke();
+      ctx.strokeStyle="rgba(255,230,205,"+((0.10+think*0.08)*nebDim)+")";
+      ctx.beginPath();
+      ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15+Math.PI*1.55,discSpin+di*1.15+Math.PI*1.95);
+      ctx.stroke();
+    }
+    for(var ii=0;ii<14;ii++){
+      var iph=((t*(0.10+think*0.16))+ii/14)%1;
+      var ia=ii*2.399+iph*5.2*(1+think*0.6);
+      var ir=bhR*(3.4-2.2*iph);
+      var ix=bhx+Math.cos(ia)*ir, iy=bhy+Math.sin(ia)*ir*0.55;
+      ctx.globalAlpha=(0.15+0.65*iph)*(0.55+think*0.45)*nebDim;
+      ctx.fillStyle="#ffe6c8";
+      ctx.beginPath(); ctx.arc(ix,iy,0.8+iph*1.1,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation="source-over";
+    ctx.fillStyle="rgba(2,2,8,0.96)";
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR,0,Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation="lighter";
+    ctx.strokeStyle="rgba(255,238,214,"+((0.55+think*0.30)*nebDim)+")";
+    ctx.lineWidth=1.1;
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.06,0,Math.PI*2); ctx.stroke();
+  })();
 
   /* thinking, made visible: rings breathe out of the core and two
      arcs chase each other around the nebula while it gathers a reply */
@@ -3178,7 +3256,7 @@ function frame(now){
                 CY+(-(p.alt-S.viewAlt)-S.focusDy*focusE)*ppd
                   +Math.cos(t*7.4+pi*3.1+c.cAz)*windGust*1.5, p.alt];
       });
-      var horizonFade=Math.max(0,Math.min(1,(c.cAlt+6)/14));
+      var horizonFade=Math.max(0,Math.min(1,(c.cAlt+6)/14))*S.constFade;
       /* a soft warm halo behind the constellation in front, breathing slowly */
       if(e>0.03){
         var hx=0,hy=0;
@@ -3249,6 +3327,15 @@ function frame(now){
       ctx.globalAlpha=1;
     });
     drawRadiantMarker(t,ppd,cosViewAlt,focusE);
+    if(S.constFade<0.03){
+      if(now-(frame._skyLabelAt||0)>450){
+        frame._skyLabelAt=now;
+        document.getElementById("skyName").textContent="";
+        document.getElementById("skySub").textContent="";
+        document.getElementById("headingLine").textContent=
+          "朝向 "+dirName(S.viewAz)+" "+Math.round(norm360(S.viewAz))+"°";
+      }
+    }else
     /* the name, quietly, plus where to turn when nothing is in front of you */
     if(now-(frame._skyLabelAt||0)>450){
       frame._skyLabelAt=now;
