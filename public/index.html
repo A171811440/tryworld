@@ -64,10 +64,15 @@
     font-size:9.5px; letter-spacing:var(--track); color:var(--faint); line-height:1.9;
     white-space:nowrap; pointer-events:none}
   .waveWrap{position:relative; display:flex; align-items:center; justify-content:center; min-width:0}
-  .place{position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%);
+  /* status line (same-city stars / range expanding): below the
+     nebula, above the four dialogue lines */
+  .place{position:fixed; z-index:5; left:50%; bottom:calc(204px + var(--bottom));
+    transform:translateX(-50%);
     display:flex; align-items:center; justify-content:center; gap:18px; min-width:0;
+    font-size:9.5px; letter-spacing:var(--track); color:var(--faint);
+    white-space:nowrap; pointer-events:none;
+    text-shadow:0 1px 16px rgba(0,0,0,.9);
     transition:opacity .5s ease}
-  body:has(#hint.show) .place{opacity:0}
   .place b{font-weight:300; color:var(--faint)}
   .coords{display:flex; flex-direction:column; align-items:flex-start;
     text-align:left; color:var(--faint);
@@ -221,9 +226,6 @@
   .ctl.on{color:rgba(255,207,158,.92)}
   @keyframes compassInvite{50%{color:rgba(255,207,158,.34)}}
 
-  @media (max-width:1080px){
-    .place .signalLine{display:none}
-  }
   @media (max-width:820px){
     .place #starCount{display:none}
   }
@@ -236,7 +238,7 @@
     .times{top:calc(26px + env(safe-area-inset-top,0px)); font-size:10px}
     .bottomBar{bottom:calc(10px + var(--bottom)); gap:12px;
       font-size:8.5px; letter-spacing:.12em}
-    .place{gap:10px}
+    .place{gap:10px; bottom:calc(192px + var(--bottom)); font-size:9px}
     #wave{width:min(300px,44vw); height:22px}
     #entry{padding-bottom:calc(19px + var(--bottom))}
     #entry h1{font-size:27px}
@@ -1700,6 +1702,69 @@ function drawMoon(t,focusE,nf){
   ctx.globalCompositeOperation="lighter";
 }
 
+/* the black hole itself, softened into the nebula's own palette:
+   a deep-indigo hush rather than a hard black disc, violet-blue
+   light bending around it, a whisper of pale gold in the disc;
+   infalling motes drift in, a little faster while thinking */
+function drawBlackHole(t,think,nebDim,bhx,bhy,bhR){
+  var discSpin=t*(0.36+think*1.1);
+  ctx.globalCompositeOperation="lighter";
+  var bhGlow=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*5.6);
+  bhGlow.addColorStop(0,"rgba(255,224,178,"+((0.07+think*0.07)*nebDim)+")");
+  bhGlow.addColorStop(0.35,"rgba(196,181,255,"+((0.06+think*0.05)*nebDim)+")");
+  bhGlow.addColorStop(0.7,"rgba(140,160,255,"+((0.03+think*0.03)*nebDim)+")");
+  bhGlow.addColorStop(1,"rgba(140,160,255,0)");
+  ctx.fillStyle=bhGlow;
+  ctx.beginPath(); ctx.arc(bhx,bhy,bhR*5.6,0,Math.PI*2); ctx.fill();
+  var discCols=["255,224,178","216,200,255","168,178,255"];
+  ctx.shadowBlur=bhR*0.9;
+  for(var di=0;di<3;di++){
+    var dr=bhR*(1.6+di*0.46);
+    ctx.shadowColor="rgba("+discCols[di]+",0.55)";
+    ctx.strokeStyle="rgba("+discCols[di]+","+
+      ((0.16-di*0.04+think*0.10)*nebDim)+")";
+    ctx.lineWidth=bhR*(0.20-di*0.045);
+    ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15,discSpin+di*1.15+Math.PI*1.45);
+    ctx.stroke();
+    ctx.strokeStyle="rgba(230,225,255,"+((0.05+think*0.05)*nebDim)+")";
+    ctx.beginPath();
+    ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15+Math.PI*1.55,discSpin+di*1.15+Math.PI*1.95);
+    ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+  for(var ii=0;ii<14;ii++){
+    var iph=((t*(0.07+think*0.12))+ii/14)%1;
+    var ia=ii*2.399+iph*5.2*(1+think*0.6);
+    var ir=bhR*(3.4-2.2*iph);
+    var ix=bhx+Math.cos(ia)*ir, iy=bhy+Math.sin(ia)*ir*0.55;
+    ctx.globalAlpha=(0.10+0.45*iph)*(0.55+think*0.45)*nebDim;
+    ctx.fillStyle=ii%3===0?"#ffe0b2":"#d8ccff";
+    ctx.beginPath(); ctx.arc(ix,iy,0.7+iph*0.9,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  /* the hush at the centre: deep indigo, feathered at the edge so
+     it melts into the nebula instead of punching a hole in it */
+  ctx.globalCompositeOperation="source-over";
+  var bhCore=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*1.25);
+  bhCore.addColorStop(0,"rgba(10,9,30,0.92)");
+  bhCore.addColorStop(0.72,"rgba(24,20,58,0.78)");
+  bhCore.addColorStop(1,"rgba(40,36,92,0)");
+  ctx.fillStyle=bhCore;
+  ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.25,0,Math.PI*2); ctx.fill();
+  ctx.globalCompositeOperation="lighter";
+  ctx.shadowBlur=bhR*0.7;
+  ctx.shadowColor="rgba(255,224,178,0.6)";
+  ctx.strokeStyle="rgba(255,232,196,"+((0.34+think*0.20)*nebDim)+")";
+  ctx.lineWidth=0.9;
+  ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.04,0,Math.PI*2); ctx.stroke();
+  ctx.shadowColor="rgba(168,178,255,0.5)";
+  ctx.strokeStyle="rgba(196,200,255,"+((0.16+think*0.12)*nebDim)+")";
+  ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.22,0,Math.PI*2); ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
 /* ---------------- particles ---------------- */
 var isMobile = Math.min(W,H) < 640;
 var N = reduced ? 2200 : (isMobile ? 5000 : 9200);
@@ -3061,6 +3126,12 @@ function frame(now){
   ctx.fillStyle="rgba(3,4,12,0.60)";
   ctx.fillRect(0,0,W,H);
 
+  /* deepest layer above the background, one step below the
+     background stars and well under the nebula: tonight's moon
+     with its phase label, and the little black hole */
+  drawMoon(t,focusE,nf);
+  drawBlackHole(t,think,nebDim,bhx,bhy,bhR);
+
   /* nebula glow */
   ctx.globalCompositeOperation="lighter";
   var glowCols=[
@@ -3204,69 +3275,6 @@ function frame(now){
   }
   ctx.globalAlpha=1;
 
-
-  /* the black hole itself, softened into the nebula's own palette:
-     a deep-indigo hush rather than a hard black disc, violet-blue
-     light bending around it, a whisper of pale gold in the disc;
-     infalling motes drift in, a little faster while thinking */
-  (function(){
-    var discSpin=t*(0.36+think*1.1);
-    ctx.globalCompositeOperation="lighter";
-    var bhGlow=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*5.6);
-    bhGlow.addColorStop(0,"rgba(255,224,178,"+((0.07+think*0.07)*nebDim)+")");
-    bhGlow.addColorStop(0.35,"rgba(196,181,255,"+((0.06+think*0.05)*nebDim)+")");
-    bhGlow.addColorStop(0.7,"rgba(140,160,255,"+((0.03+think*0.03)*nebDim)+")");
-    bhGlow.addColorStop(1,"rgba(140,160,255,0)");
-    ctx.fillStyle=bhGlow;
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*5.6,0,Math.PI*2); ctx.fill();
-    var discCols=["255,224,178","216,200,255","168,178,255"];
-    ctx.shadowBlur=bhR*0.9;
-    for(var di=0;di<3;di++){
-      var dr=bhR*(1.6+di*0.46);
-      ctx.shadowColor="rgba("+discCols[di]+",0.55)";
-      ctx.strokeStyle="rgba("+discCols[di]+","+
-        ((0.16-di*0.04+think*0.10)*nebDim)+")";
-      ctx.lineWidth=bhR*(0.20-di*0.045);
-      ctx.lineCap="round";
-      ctx.beginPath();
-      ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15,discSpin+di*1.15+Math.PI*1.45);
-      ctx.stroke();
-      ctx.strokeStyle="rgba(230,225,255,"+((0.05+think*0.05)*nebDim)+")";
-      ctx.beginPath();
-      ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15+Math.PI*1.55,discSpin+di*1.15+Math.PI*1.95);
-      ctx.stroke();
-    }
-    ctx.shadowBlur=0;
-    for(var ii=0;ii<14;ii++){
-      var iph=((t*(0.07+think*0.12))+ii/14)%1;
-      var ia=ii*2.399+iph*5.2*(1+think*0.6);
-      var ir=bhR*(3.4-2.2*iph);
-      var ix=bhx+Math.cos(ia)*ir, iy=bhy+Math.sin(ia)*ir*0.55;
-      ctx.globalAlpha=(0.10+0.45*iph)*(0.55+think*0.45)*nebDim;
-      ctx.fillStyle=ii%3===0?"#ffe0b2":"#d8ccff";
-      ctx.beginPath(); ctx.arc(ix,iy,0.7+iph*0.9,0,Math.PI*2); ctx.fill();
-    }
-    ctx.globalAlpha=1;
-    /* the hush at the centre: deep indigo, feathered at the edge so
-       it melts into the nebula instead of punching a hole in it */
-    ctx.globalCompositeOperation="source-over";
-    var bhCore=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*1.25);
-    bhCore.addColorStop(0,"rgba(10,9,30,0.92)");
-    bhCore.addColorStop(0.72,"rgba(24,20,58,0.78)");
-    bhCore.addColorStop(1,"rgba(40,36,92,0)");
-    ctx.fillStyle=bhCore;
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.25,0,Math.PI*2); ctx.fill();
-    ctx.globalCompositeOperation="lighter";
-    ctx.shadowBlur=bhR*0.7;
-    ctx.shadowColor="rgba(255,224,178,0.6)";
-    ctx.strokeStyle="rgba(255,232,196,"+((0.34+think*0.20)*nebDim)+")";
-    ctx.lineWidth=0.9;
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.04,0,Math.PI*2); ctx.stroke();
-    ctx.shadowColor="rgba(168,178,255,0.5)";
-    ctx.strokeStyle="rgba(196,200,255,"+((0.16+think*0.12)*nebDim)+")";
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.22,0,Math.PI*2); ctx.stroke();
-    ctx.shadowBlur=0;
-  })();
 
   /* thinking, made visible: rings breathe out of the core and two
      arcs chase each other around the nebula while it gathers a reply */
@@ -3446,7 +3454,10 @@ function frame(now){
     var flashAge=(now-gs.flashT0)/1000;
     var flash=flashAge<2.8?Math.exp(-flashAge*(gs.flashKind==="arrive"?1.35:2.1)):0;
     var knocking=now<gs.knockUntil;
-    if(knocking) flash=Math.max(flash,0.6+0.3*Math.sin(t*4.2+gs.ph));
+    /* one shared pulse: when they knock, their star and their name
+       brighten together, in the same breath */
+    var knockPulse=knocking?0.5+0.5*Math.sin(t*4.2+gs.ph):0;
+    if(knocking) flash=Math.max(flash,0.45+0.55*knockPulse);
     var warmFlash=knocking||gs.flashKind==="knock"||gs.flashKind==="reply"||gs.flashKind==="arrive";
     var gtw=0.45+0.55*Math.abs(Math.sin(t*gs.tw+gs.ph));
     var gDim=(1-0.55*focusE)*arriveEase;
@@ -3522,7 +3533,7 @@ function frame(now){
        source-over, not "lighter": under additive blending a dark
        outline adds nothing and particles wash the glyphs out. */
     var pLabel=peerLabel(gs);
-    ctx.font=(knocking?"500 14px":"500 13.5px")+" 'Noto Sans SC',sans-serif";
+    ctx.font="500 "+(13.5+knockPulse*2.4).toFixed(1)+"px 'Noto Sans SC',sans-serif";
     try{ ctx.letterSpacing="1px"; }catch(e){}
     var labelHalf=ctx.measureText(pLabel).width/2+14;
     var outDx=gx2-cx, outDy=gy2-cy, outLen=Math.hypot(outDx,outDy)||1;
@@ -3536,10 +3547,14 @@ function frame(now){
     ctx.strokeStyle="rgba(2,3,12,0.84)";
     ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=7;
     ctx.strokeText(pLabel,labelX,labelY);
-    ctx.shadowColor=knocking?"rgba(255,207,158,0.55)":"rgba(170,205,255,0.42)";
-    ctx.shadowBlur=10;
-    ctx.fillStyle=knocking?"#fff1da":"#f2f6ff";
+    /* the name glows on the same pulse as its star */
+    ctx.shadowColor=knocking
+      ?"rgba(255,207,158,"+(0.55+0.45*knockPulse)+")"
+      :"rgba(170,205,255,0.42)";
+    ctx.shadowBlur=10+knockPulse*18;
+    ctx.fillStyle=knocking?"#fff6e6":"#f2f6ff";
     ctx.fillText(pLabel,labelX,labelY);
+    if(knocking) ctx.fillText(pLabel,labelX,labelY);
     ctx.shadowBlur=0;
     try{ ctx.letterSpacing="0px"; }catch(e){}
     ctx.textAlign="left"; ctx.textBaseline="alphabetic";
@@ -3611,9 +3626,6 @@ function frame(now){
   ctx.globalAlpha=1;
 
   drawProfileSky(t,cx,cy,scale,focusE);
-
-  /* tonight's real moon, hanging beside the nebula */
-  drawMoon(t,focusE,nf);
 
   /* sentence flights: a comet from core to its star */
   for(var fi=flights.length-1;fi>=0;fi--){
