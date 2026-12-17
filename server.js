@@ -784,8 +784,97 @@ async function ttsAiTts(text, langKey) {
   }
   throw new Error("tts.ai timeout");
 }
+/* BreezeBlue TTS (preferred when BREEZEBLUE_API_KEY is set in Render
+   env; key never lives in repo/frontend). Official API per
+   docs.breezeblue.ai: POST {base}/v1/text-to-speech/{voice_id}
+   ?output_format=mp3, header xi-api-key, body {text, model_id,
+   language_code, instructions}. The owner's key was verified against
+   https://api.breezeblue.ai/v1/models (Bearer) in the check-in space,
+   so both that host and the documented https://api.breeze.blue are
+   tried, with both auth headers. Voice: BREEZEBLUE_VOICE_ID env wins;
+   otherwise auto-discover a young male voice in the reply language
+   from the public catalog (GET /v1/voices, gender=male&age=young,
+   Mandarin unmarked for zh), preferring bright/energetic/warm tones,
+   cached in memory. Any failure (quota 402/429, auth, timeout, empty)
+   falls through to the existing Edge -> tts.ai -> Google -> key chain
+   so the nebula never goes silent; quota/auth failures also open a
+   30-minute circuit breaker so later lines skip straight to fallback
+   instead of paying the failed-call latency every time. */
+const breezeVoiceCache = new Map(); // langKey -> {voiceId, name, at}
+let breezeDownUntil = 0;
+function breezeBases() {
+  const list = [process.env.BREEZEBLUE_BASE_URL || "https://api.breeze.blue",
+    "https://api.breezeblue.ai"];
+  return [...new Set(list.map((b) => b.replace(/\/+$/, "")))];
+}
+function breezeHeaders() {
+  return { "content-type": "application/json",
+    "xi-api-key": process.env.BREEZEBLUE_API_KEY,
+    authorization: "Bearer " + process.env.BREEZEBLUE_API_KEY };
+}
+async function breezeVoiceId(base, langKey) {
+  if (process.env.BREEZEBLUE_VOICE_ID) return process.env.BREEZEBLUE_VOICE_ID;
+  const hit = breezeVoiceCache.get(langKey);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.voiceId;
+  const q = new URLSearchParams({ voice_type: "default", language_code: langKey,
+    gender: "male", age: "young", sort: "trend", page_size: "50" });
+  if (langKey === "zh") q.set("accent_mode", "unmarked"); // Mandarin
+  const resp = await fetchTimeout(base + "/v1/voices?" + q, { headers: breezeHeaders() }, 15000);
+  if (!resp.ok) {
+    if ([401, 402, 403, 429].includes(resp.status))
+      breezeDownUntil = Date.now() + 30 * 60 * 1000;
+    throw new Error("breeze voices " + resp.status);
+  }
+  const data = await resp.json();
+  const voices = (data.voices || []).filter((v) => v.voice_id &&
+    v.gender === "male" && v.age === "young");
+  if (!voices.length) throw new Error("breeze no young male voice for " + langKey);
+  const score = (v) => (v.tone || []).reduce((s, t) => s +
+    ({ bright: 3, energetic: 3, warm: 2, friendly: 2, calm: 1, gentle: 1 }[t] || 0), 0);
+  voices.sort((a, b) => score(b) - score(a));
+  const pick = voices[0];
+  breezeVoiceCache.set(langKey, { voiceId: pick.voice_id, name: pick.name || "", at: Date.now() });
+  console.log("breeze voice", langKey, pick.voice_id, pick.name || "");
+  return pick.voice_id;
+}
+const BREEZE_INSTRUCTIONS = {
+  zh: "用活泼温暖的青年男声自然地说，像二十多岁的年轻人，亲切有朝气，不要播音腔，不要机械感。",
+  en: "Speak as a lively, warm young man in his twenties, natural and friendly, never like an announcer or a robot.",
+};
+async function breezeTts(text, langKey) {
+  if (!process.env.BREEZEBLUE_API_KEY || process.env.BREEZEBLUE_TTS === "0")
+    throw new Error("breeze not configured");
+  if (Date.now() < breezeDownUntil) throw new Error("breeze circuit open");
+  const errors = [];
+  for (const base of breezeBases()) {
+    try {
+      const voiceId = await breezeVoiceId(base, langKey);
+      const resp = await fetchTimeout(
+        base + "/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=mp3",
+        { method: "POST", headers: breezeHeaders(),
+          body: JSON.stringify({ text,
+            model_id: process.env.BREEZEBLUE_MODEL || "breeze-tts-2",
+            language_code: langKey,
+            instructions: BREEZE_INSTRUCTIONS[langKey] || BREEZE_INSTRUCTIONS.en }) },
+        30000);
+      if (!resp.ok) {
+        if ([401, 402, 403, 429].includes(resp.status))
+          breezeDownUntil = Date.now() + 30 * 60 * 1000;
+        throw new Error("breeze tts " + resp.status);
+      }
+      const buf = Buffer.from(await resp.arrayBuffer());
+      if (buf.length < 1000 || buf[0] === 0x7b) throw new Error("breeze tts empty");
+      return buf;
+    } catch (e) { errors.push(base + ": " + e.message); }
+  }
+  throw new Error(errors.join("; "));
+}
 async function serverTts(text, langKey) {
   const errors = [];
+  if (process.env.BREEZEBLUE_API_KEY) {
+    try { return { buf: await breezeTts(text, langKey), engine: "breezeblue" }; }
+    catch (e) { errors.push("breeze: " + e.message); }
+  }
   if (process.env.EDGE_TTS !== "0") {
     try { return { buf: await edgeTts(text, langKey), engine: "edge" }; }
     catch (e) { errors.push("edge: " + e.message); }
@@ -990,7 +1079,13 @@ const server = http.createServer(async (req, res) => {
         freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
         sttConfigured: true, sttEngine: "hf-whisper>ovh-whisper>key-whisper",
         sttModel: process.env.STT_MODEL || "whisper-large-v3",
-        ttsConfigured: true, ttsEngine: "edge-yunxi>ttsai-kokoro>google>key",
+        ttsConfigured: true,
+        ttsEngine: (process.env.BREEZEBLUE_API_KEY ? "breezeblue>" : "") +
+          "edge-yunxi>ttsai-kokoro>google>key",
+        breezeConfigured: !!process.env.BREEZEBLUE_API_KEY,
+        breezeVoice: process.env.BREEZEBLUE_VOICE_ID ||
+          (breezeVoiceCache.get("zh") || {}).voiceId || "auto:zh-male-young",
+        breezeModel: process.env.BREEZEBLUE_MODEL || "breeze-tts-2",
         ttsVoice: process.env.EDGE_TTS_VOICE || EDGE_VOICES.zh,
         ttsModel: process.env.TTS_MODEL || "gpt-4o-mini-tts",
         usageToday: { ...globalCount },
