@@ -207,11 +207,13 @@
      (rail: bottom 76px + 228px tall), below the nebula, clear of it */
   #knockToast{position:fixed; z-index:6; left:50%; top:calc(100dvh - 304px - var(--bottom));
     transform:translate(-50%,-6px); max-width:calc(100vw - 44px);
-    text-align:center; line-height:1.9; white-space:nowrap;
+    text-align:center; line-height:1.9; white-space:normal;
     font-size:10px; letter-spacing:.22em; text-indent:.22em; color:var(--muted);
     text-shadow:0 1px 18px rgba(0,0,0,.95);
     opacity:0; pointer-events:none; transition:opacity .7s ease, transform .7s ease}
   #knockToast.show{opacity:1; transform:translate(-50%,0)}
+  #knockToast .ktWho{color:rgba(240,238,255,.85); font-size:11px}
+  #knockToast .ktWhat{color:var(--muted)}
   /* tapping a memory star: that sentence, quietly, beside its star */
   #starReview{position:fixed; z-index:7; max-width:min(320px,calc(100vw - 48px));
     padding:12px 16px 13px; border-radius:14px; pointer-events:none;
@@ -225,9 +227,11 @@
     letter-spacing:.04em; color:rgba(240,238,255,.92)}
   #starReview.user .srText{color:rgba(255,233,210,.92)}
   #starReview.nebula .srText{font-family:"Noto Serif SC",serif}
-  .ctl.invite{color:rgba(255,207,158,.62); animation:compassInvite 2.8s ease-in-out infinite}
-  .ctl.on{color:rgba(255,207,158,.92)}
-  @keyframes compassInvite{50%{color:rgba(255,207,158,.34)}}
+  /* lit = really on (permission actually granted / switch actually
+     open); dim = off or not granted. Nothing lights by default. */
+  .ctl.on{color:rgba(255,214,165,.98);
+    background:rgba(255,207,158,.10); border-color:rgba(255,207,158,.42);
+    filter:drop-shadow(0 0 6px rgba(255,207,158,.45))}
 
   @media (max-width:820px){
     .place #starCount{display:none}
@@ -309,20 +313,20 @@
 <div id="starReview" aria-live="polite"><div class="srMeta"></div><div class="srText"></div></div>
 
 <nav class="controls" aria-label="对话控制">
-  <button class="ctl invite" id="compassBtn" type="button" aria-label="用手机朝向看星座" title="抬头看星座">
+  <button class="ctl off" id="compassBtn" type="button" aria-label="用手机朝向看星座" title="抬头看星座">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>
   </button>
   <button class="ctl off" id="constBtn" type="button" aria-label="星座开或关" title="星座" aria-pressed="false">
     <svg viewBox="0 0 24 24"><path d="M5 19l4.5-6L14 15l5-8"/><circle cx="5" cy="19" r="1.1"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14" cy="15" r="1.1"/><circle cx="19" cy="7" r="1.3"/><path class="slash" d="M4 4l16 16"/></svg>
   </button>
-  <button class="ctl" id="weatherBtn" type="button" aria-label="天气模拟预览" title="天气模拟预览" aria-expanded="false">
+  <button class="ctl" id="weatherBtn" type="button" aria-label="天气模拟预览" title="天气模拟预览" aria-expanded="false" aria-pressed="false">
     <svg viewBox="0 0 24 24"><path d="M3 8h9.5a2.5 2.5 0 1 0-2.4-3.2"/><path d="M2 12.5h13.5a2.5 2.5 0 1 1-2.4 3.2"/><path d="M4 17h6"/></svg>
   </button>
-  <button class="ctl" id="soundBtn" type="button" aria-label="声音开或关" title="声音">
+  <button class="ctl on" id="soundBtn" type="button" aria-label="声音开或关" title="声音" aria-pressed="true">
     <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="slash" d="M4 4l16 16"/></svg>
   </button>
-  <button class="ctl" id="talkBtn" type="button" aria-label="继续说话" title="说话 / 暂停">
-    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+  <button class="ctl off" id="talkBtn" type="button" aria-label="继续说话" title="说话 / 暂停" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg>
   </button>
   <button class="ctl" id="leaveBtn" type="button" aria-label="离开星云" title="离开">
     <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -603,11 +607,7 @@ function requestLocation(done){
     navigator.geolocation.getCurrentPosition(function(pos){
       var lat=pos.coords.latitude, lon=pos.coords.longitude;
       applyCity(nearestCity(lat,lon), lat, lon);
-      if(S.entered){
-        morphToWord(LOC.district||LOC.city);
-        hint("信号锁定 · "+placeLabel());
-        ripples.push({x:CX,y:CY,t0:performance.now()});
-      }
+      if(S.entered) ripples.push({x:CX,y:CY,t0:performance.now()});
       finish(true);
     }, function(){ finish(false); }, {timeout:5000, maximumAge:600000});
   }catch(e){ finish(false); }
@@ -662,7 +662,8 @@ function setWeatherSim(name,quiet){
   else applyWeatherTargets(WEATHER.real||
     {rain:0,snow:0,fog:0,clear:0,wind:0,heavy:0});
   var btn=document.getElementById("weatherBtn");
-  if(btn) btn.classList.toggle("on",!!WEATHER.sim);
+  if(btn){ btn.classList.toggle("on",!!WEATHER.sim);
+    btn.setAttribute("aria-pressed",WEATHER.sim?"true":"false"); }
   var chips=document.querySelectorAll("#weatherSim .wsChip");
   for(var i=0;i<chips.length;i++){
     var active=(chips[i].getAttribute("data-sim")===(WEATHER.sim||"real"));
@@ -872,7 +873,7 @@ applyCity(inferCityFromTimezone());
 /* Same-city stars: real presence via /api/presence. Peers are ordered
    same district -> same city -> same country -> global by the server,
    so the range widens on its own when few people are nearby. Tapping a
-   star knocks for real (server enforces 60s cooldown per target);
+   star knocks for real (server enforces 30s cooldown per target);
    incoming knocks light the sender's star with their name, vibrate,
    and tapping the lit star knocks back. */
 var signalStars=[];
@@ -882,10 +883,19 @@ for(var sIdx=0;sIdx<7;sIdx++){
     ph:Math.random()*Math.PI*2, tw:0.7+Math.random()*1.1,
     name:"", city:"", district:"", scope:"local", peerId:"",
     arrived:false, arriveAt:Infinity, flashT0:-1e9, flashKind:"",
-    knockUntil:0, cooldownUntil:0, sx:-9999, sy:-9999});
+    knockUntil:0, cooldownUntil:0, sx:-9999, sy:-9999, exiting:false, exitT0:0});
 }
-var KNOCK_COOLDOWN_MS=60000;
+var KNOCK_COOLDOWN_MS=30000;
 var signalStarted=false, presenceTimer=null, lastKnockAt=0;
+/* leaving visitor: the black hole travels to their star and swallows
+   it in a spiral, halo converging, then returns to its orbit */
+var bhExitQueue=[], bhExitActive=null, bhCurX=-9999, bhCurY=-9999;
+function startPeerExit(gs){
+  gs.peerId=""; gs.knockUntil=0;
+  if(!gs.arrived || gs.sx<-100){ gs.arrived=false; gs.arriveAt=Infinity; return; }
+  gs.exiting=true; gs.exitT0=0;
+  bhExitQueue.push(gs);
+}
 var presenceId="v"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 var knockSeq=0, knockTarget="";
 function peerPlace(gs){
@@ -905,9 +915,14 @@ function signalLabelUpdate(){
   else el.textContent="同城星 · 已进来 "+n+" 颗";
 }
 var toastTimer=null;
-function knockToast(msg){
+function knockToast(who,what){
   var el=document.getElementById("knockToast"); if(!el) return;
-  el.textContent=msg; el.classList.add("show");
+  el.innerHTML="";
+  var l1=document.createElement("div"); l1.className="ktWho"; l1.textContent=who;
+  el.appendChild(l1);
+  if(what){ var l2=document.createElement("div"); l2.className="ktWhat";
+    l2.textContent=what; el.appendChild(l2); }
+  el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){ el.classList.remove("show"); },3800);
 }
@@ -921,7 +936,7 @@ function incomingKnock(gs,verb){
   knockStar(gs,"reply");
   gs.knockUntil=performance.now()+8000;
   vibrateLight([25,60,25]);
-  knockToast(peerLabel(gs)+" "+verb+"，点亮起的那颗星敲回去");
+  knockToast(peerLabel(gs),verb+"，点亮起的那颗星敲回去");
 }
 function presenceBeat(){
   if(!S.entered) return;
@@ -937,7 +952,7 @@ function presenceBeat(){
     var used={};
     peers.forEach(function(peer){
       var gs=byId[peer.id];
-      if(!gs) gs=signalStars.filter(function(g){return !g.peerId&&!used[g.nx+","+g.ny];})[0];
+      if(!gs) gs=signalStars.filter(function(g){return !g.peerId&&!g.exiting&&!used[g.nx+","+g.ny];})[0];
       if(!gs) return;
       used[gs.nx+","+gs.ny]=1;
       var isNew=gs.peerId!==peer.id;
@@ -947,19 +962,18 @@ function presenceBeat(){
       gs.name=peer.name||((gs.district||gs.city)+"的一颗星");
       if(isNew||!gs.arrived){
         gs.arrived=false; gs.arriveAt=performance.now()+400;
-        knockToast("一颗星进来了 · "+peerLabel(gs)+"，点它敲一敲");
+        knockToast(peerLabel(gs),"进来了，点它敲一敲");
       }
     });
     signalStars.forEach(function(gs){
-      if(gs.peerId&&!peers.some(function(p){return p.id===gs.peerId;})){
-        gs.peerId=""; gs.arrived=false; gs.arriveAt=Infinity; gs.knockUntil=0;
-      }
+      if(gs.peerId&&!peers.some(function(p){return p.id===gs.peerId;}))
+        startPeerExit(gs);
     });
     (d.knocks||[]).forEach(function(k){
       var gs=signalStars.filter(function(g){return g.peerId===k.fromId;})[0];
       if(gs) incomingKnock(gs,"敲了敲你");
       else { vibrateLight([25,60,25]);
-        knockToast((k.fromName||"一颗星")+" 敲了敲你"); }
+        knockToast(k.fromName||"一颗星","敲了敲你"); }
     });
     signalLabelUpdate();
   }).catch(function(){ /* keep last known sky; next beat retries */ });
@@ -973,17 +987,18 @@ function startSignalArrivals(){
 function resetSignalSimulation(){
   signalStarted=false;
   if(presenceTimer){ clearInterval(presenceTimer); presenceTimer=null; }
-  knockTarget=""; lastKnockAt=0;
+  knockTarget=""; lastKnockAt=0; bhExitQueue=[]; bhExitActive=null;
   signalStars.forEach(function(gs){
     gs.peerId=""; gs.arrived=false; gs.arriveAt=Infinity;
     gs.flashT0=-1e9; gs.flashKind=""; gs.knockUntil=0; gs.cooldownUntil=0;
+    gs.exiting=false; gs.exitT0=0;
   });
   signalLabelUpdate();
 }
 function tapSignalStar(gs){
   var now=performance.now();
   if(now<gs.cooldownUntil){
-    knockToast("刚敲过"+gs.name+"，"+Math.ceil((gs.cooldownUntil-now)/1000)+" 秒后再敲");
+    knockToast(peerLabel(gs),"刚敲过，"+Math.ceil((gs.cooldownUntil-now)/1000)+" 秒后再敲");
     return;
   }
   if(now-lastKnockAt<700||!gs.peerId) return;
@@ -994,7 +1009,7 @@ function tapSignalStar(gs){
   knockStar(gs,"knock");
   vibrateLight(30);
   recordFriend(gs.name,gs.city);
-  knockToast((knockingBack?"你敲回了":"你敲了敲")+peerLabel(gs));
+  knockToast(peerLabel(gs),knockingBack?"你敲回了他":"你敲了敲他");
   knockSeq++; knockTarget=gs.peerId;
   presenceBeat();
 }
@@ -1122,8 +1137,8 @@ setInterval(tickClocks,1000); tickClocks();
    (only when it actually arrived), then asking the visitor's name stays,
    as its own sentence, so the flow still works. */
 var GREETINGS={
-  zh:[function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。"; },"在开始之前，告诉我你的名字，好吗？名字只存在你这台设备里，我不收集。"],
-  en:[function(c){ return "Signal locked, "+c+". Welcome to my world."; },"Before we begin, tell me your name."],
+  zh:[function(c){ return "欢迎来到我的世界。"; },"在开始之前，告诉我你的名字，好吗？名字只存在你这台设备里，我不收集。"],
+  en:[function(c){ return "Welcome to my world."; },"Before we begin, tell me your name."],
   ja:[function(){ return "ようこそ、私の世界へ。"; },"まず、お名前を教えてください。"],
   ko:[function(){ return "내 세계에 오신 것을 환영합니다."; },"먼저 이름을 알려주세요."],
   fr:[function(){ return "Bienvenue dans mon monde."; },"D'abord, dis-moi ton nom."],
@@ -1393,8 +1408,7 @@ function onOrientation(ev){
   S.orientSeen=true; S.orientOn=true; S.viewTouched=true;
   S.viewAzT=heading;
   S.viewAltT=Math.max(-12,Math.min(88,ev.beta-90));
-  var btn=document.getElementById("compassBtn");
-  if(btn){ btn.classList.add("on"); btn.classList.remove("invite"); }
+  if(typeof syncCtlStates==="function") syncCtlStates();
 }
 var orientListening=false;
 function enableOrientation(){
@@ -2063,9 +2077,9 @@ function buildSprites(warmth){
     var g = cv.getContext("2d");
     var grad = g.createRadialGradient(16,16,0,16,16,16);
     grad.addColorStop(0,"rgba(255,255,255,0.98)");
-    grad.addColorStop(0.16,"rgba("+c[0]+","+c[1]+","+c[2]+",0.96)");
-    grad.addColorStop(0.36,"rgba("+c[0]+","+c[1]+","+c[2]+",0.52)");
-    grad.addColorStop(0.60,"rgba("+c[0]+","+c[1]+","+c[2]+",0.11)");
+    grad.addColorStop(0.10,"rgba("+c[0]+","+c[1]+","+c[2]+",0.98)");
+    grad.addColorStop(0.26,"rgba("+c[0]+","+c[1]+","+c[2]+",0.55)");
+    grad.addColorStop(0.52,"rgba("+c[0]+","+c[1]+","+c[2]+",0.10)");
     grad.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
     g.fillStyle = grad; g.fillRect(0,0,32,32);
     sprites.push(cv);
@@ -2197,14 +2211,123 @@ function starXY(st){
           CY + st.ny*Math.min(W,H)*0.54 + S.parY*10*st.ny];
 }
 
-/* ---------------- shape morph (particles spell a word) ---------------- */
-function morphToWord(word){
+/* ---------------- shape morph (particles form the thing itself) ----------------
+   Say moon and the nebula gathers into a crescent, say cat and it
+   gathers into a cat — real silhouettes, not spelled characters.
+   Words without a preset shape still spell themselves out. */
+function drawShape(g, word){
+  var cx=210, cy=105;
+  g.fillStyle="#fff"; g.strokeStyle="#fff"; g.lineCap="round"; g.lineJoin="round";
+  function circ(x,y,r){ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  function ell(x,y,rx,ry,rot){ g.beginPath(); g.ellipse(x,y,rx,ry,rot||0,0,7); g.fill(); }
+  function line(x1,y1,x2,y2,w){ g.lineWidth=w||11; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); }
+  function poly(pts){ g.beginPath(); g.moveTo(pts[0][0],pts[0][1]);
+    for(var i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.fill(); }
+  function hole(fn){ g.save(); g.globalCompositeOperation="destination-out"; fn(); g.restore();
+    g.fillStyle="#fff"; g.strokeStyle="#fff"; }
+  var key=null, keys=["雪花","爱心","月亮","星星","太阳","大海","海洋","星","月","心","花","雪","山","海","云","树","猫","狗","鸟","鱼","雨","风"];
+  for(var i=0;i<keys.length;i++) if(word.indexOf(keys[i])>=0){ key=keys[i]; break; }
+  if(!key) return false;
+  if(key==="星星"||key==="星"){
+    var pts=[]; for(var k=0;k<10;k++){ var a=-Math.PI/2+k*Math.PI/5, r=k%2?36:86;
+      pts.push([cx+Math.cos(a)*r, cy+Math.sin(a)*r]); } poly(pts);
+  }else if(key==="月亮"||key==="月"){
+    circ(cx-14,cy,80); hole(function(){ circ(cx+30,cy-20,68); });
+  }else if(key==="太阳"){
+    circ(cx,cy,50);
+    for(var k2=0;k2<8;k2++){ var a2=k2*Math.PI/4;
+      line(cx+Math.cos(a2)*62,cy+Math.sin(a2)*62,cx+Math.cos(a2)*90,cy+Math.sin(a2)*90,12); }
+  }else if(key==="爱心"||key==="心"){
+    g.beginPath(); g.moveTo(cx,cy+78);
+    g.bezierCurveTo(cx-105,cy+8,cx-78,cy-82,cx-38,cy-82);
+    g.bezierCurveTo(cx-12,cy-82,cx,cy-62,cx,cy-44);
+    g.bezierCurveTo(cx,cy-62,cx+12,cy-82,cx+38,cy-82);
+    g.bezierCurveTo(cx+78,cy-82,cx+105,cy+8,cx,cy+78); g.fill();
+  }else if(key==="花"){
+    for(var k3=0;k3<5;k3++){ var a3=-Math.PI/2+k3*Math.PI*2/5;
+      ell(cx+Math.cos(a3)*42,cy-28+Math.sin(a3)*42,24,38,a3+Math.PI/2); }
+    circ(cx,cy-28,17);
+    line(cx,cy+18,cx,cy+88,9); ell(cx+24,cy+62,26,12,-0.6);
+  }else if(key==="雪花"||key==="雪"){
+    for(var k4=0;k4<6;k4++){ var a4=k4*Math.PI/3, dx=Math.cos(a4), dy=Math.sin(a4);
+      line(cx,cy,cx+dx*84,cy+dy*84,9);
+      [0.55,0.8].forEach(function(f){
+        [-0.7,0.7].forEach(function(off){
+          line(cx+dx*84*f,cy+dy*84*f,
+               cx+dx*84*f+Math.cos(a4+off)*30,cy+dy*84*f+Math.sin(a4+off)*30,7); }); });
+    }
+    circ(cx,cy,10);
+  }else if(key==="山"){
+    poly([[78,178],[168,42],[214,112],[254,66],[344,178]]);
+  }else if(key==="大海"||key==="海洋"||key==="海"){
+    [58,102,146].forEach(function(y0,row){
+      g.lineWidth=12; g.beginPath();
+      for(var x=78;x<=342;x+=6){ var y=y0+Math.sin((x-78)/44+row*1.3)*15;
+        if(x===78) g.moveTo(x,y); else g.lineTo(x,y); }
+      g.stroke(); });
+  }else if(key==="云"){
+    circ(cx-58,cy+22,40); circ(cx-6,cy-14,54); circ(cx+52,cy+16,44);
+    g.fillRect(cx-58,cy+16,110,46);
+  }else if(key==="树"){
+    poly([[cx,18],[cx-44,86],[cx+44,86]]);
+    poly([[cx,58],[cx-58,132],[cx+58,132]]);
+    poly([[cx,100],[cx-70,172],[cx+70,172]]);
+    g.fillRect(cx-10,168,20,26);
+  }else if(key==="猫"){
+    ell(cx-6,cy+44,56,48,0);                 /* sitting body */
+    circ(cx-6,cy-34,42);                     /* head */
+    poly([[cx-44,cy-58],[cx-40,cy-96],[cx-14,cy-70]]);  /* ears */
+    poly([[cx+32,cy-58],[cx+28,cy-96],[cx+2,cy-70]]);
+    g.lineWidth=14; g.beginPath();           /* tail curling round */
+    g.arc(cx+34,cy+58,42,0.4,2.5); g.stroke();
+    hole(function(){ circ(cx-22,cy-38,6); circ(cx+10,cy-38,6); });
+  }else if(key==="狗"){
+    ell(cx-16,cy+18,72,42,0);                /* body */
+    circ(cx+62,cy-26,36);                    /* head */
+    ell(cx+96,cy-12,24,15,0.3);              /* snout */
+    ell(cx+44,cy-30,16,34,0.35);             /* floppy ear */
+    line(cx-82,cy-2,cx-112,cy-52,13);        /* tail up */
+    g.fillRect(cx-72,cy+44,17,44); g.fillRect(cx+28,cy+44,17,44); /* legs */
+    hole(function(){ circ(cx+72,cy-34,6); });
+  }else if(key==="鸟"){
+    ell(cx-8,cy+12,66,42,-0.35);             /* body */
+    circ(cx+52,cy-34,30);                    /* head */
+    poly([[cx+76,cy-40],[cx+112,cy-28],[cx+74,cy-18]]); /* beak */
+    poly([[cx-64,cy+2],[cx-118,cy-24],[cx-104,cy+26],[cx-60,cy+34]]); /* tail */
+    hole(function(){ ell(cx-14,cy+8,38,20,-0.4); circ(cx+60,cy-42,5); }); /* wing + eye */
+    line(cx-6,cy+52,cx-6,cy+84,7); line(cx+16,cy+50,cx+16,cy+84,7);
+  }else if(key==="鱼"){
+    g.beginPath(); g.moveTo(cx-96,cy);
+    g.bezierCurveTo(cx-40,cy-58,cx+44,cy-54,cx+74,cy);
+    g.bezierCurveTo(cx+44,cy+54,cx-40,cy+58,cx-96,cy); g.fill();
+    poly([[cx+66,cy],[cx+122,cy-46],[cx+122,cy+46]]);   /* tail fin */
+    hole(function(){ circ(cx-58,cy-12,7);
+      g.lineWidth=7; g.beginPath(); g.arc(cx-34,cy,34,-1.1,1.1); g.stroke(); });
+  }else if(key==="雨"){
+    circ(cx-42,cy-42,32); circ(cx+2,cy-62,42); circ(cx+46,cy-38,34);
+    g.fillRect(cx-42,cy-48,88,38);
+    for(var k5=0;k5<5;k5++) line(cx-72+k5*36,cy+16,cx-86+k5*36,cy+58,8);
+    for(var k6=0;k6<4;k6++) line(cx-54+k6*36,cy+52,cx-68+k6*36,cy+88,8);
+  }else if(key==="风"){
+    [[-52,1],[2,-1],[54,1]].forEach(function(row){
+      var y0=cy+row[0], dir=row[1];
+      g.lineWidth=11; g.beginPath();
+      g.moveTo(cx-104,y0); g.lineTo(cx+52*dir,y0);
+      g.arc(cx+52*dir,y0-20*dir,20,Math.PI/2*dir,Math.PI*1.9*dir,dir<0);
+      g.stroke(); });
+  }
+  return true;
+}
+function morphToWord(word, forceText){
   var cv = document.createElement("canvas"); cv.width=420; cv.height=210;
   var g = cv.getContext("2d");
-  g.fillStyle="#fff"; g.textAlign="center"; g.textBaseline="middle";
-  var size = word.length<=1?150:(word.length===2?128:96);
-  g.font = "600 "+size+"px 'Noto Serif SC',serif";
-  g.fillText(word,210,108);
+  var isShape = !forceText && drawShape(g, word);
+  if(!isShape){
+    g.fillStyle="#fff"; g.textAlign="center"; g.textBaseline="middle";
+    var size = word.length<=1?150:(word.length===2?128:96);
+    g.font = "600 "+size+"px 'Noto Serif SC',serif";
+    g.fillText(word,210,108);
+  }
   var data;
   try{ data = g.getImageData(0,0,420,210).data; }catch(e){ return; }
   var pts=[];
@@ -2223,7 +2346,7 @@ function morphToWord(word){
   }
   /* shuffle assignment so morph gathers from everywhere */
   parts.sort(function(){ return Math.random()-0.5; });
-  S.morphT = 1; S.morphHoldUntil = performance.now()+3400;
+  S.morphT = 1; S.morphHoldUntil = performance.now()+(isShape?4300:3400);
 }
 
 /* ---------------- audio: mic analysis + ambient pad ---------------- */
@@ -2249,6 +2372,12 @@ function ensureMic(){
 }
 function setupMic(stream){
   micStream=stream; recStream=stream;
+  try{ var mt=stream.getAudioTracks()[0];
+    if(mt){ mt.onended=function(){ syncCtlStates(); };
+      mt.onmute=function(){ syncCtlStates(); };
+      mt.onunmute=function(){ syncCtlStates(); }; }
+  }catch(e){}
+  if(typeof syncCtlStates==="function") syncCtlStates();
   try{ var tr=stream.getAudioTracks()[0];
     if(tr&&tr.applyConstraints) tr.applyConstraints(micConstraints().audio).catch(function(){});
   }catch(e){}
@@ -2313,7 +2442,16 @@ function initAudio(){
   stormCrackleGain.connect(audioCtx.destination);
   noise.start();
 }
-function padLevel(){ return 0.016*(1-0.55*NIGHT.factor); }
+function padLevel(){ return 0.037*(1-0.55*NIGHT.factor); }
+var padAudioAt=0;
+function updatePadAudio(now){
+  if(!audioCtx || !padGain || now-padAudioAt<160) return;
+  padAudioAt=now;
+  /* clearly audible ambience, ducked under either voice so it
+     never covers speech */
+  var duck=S.speaking?0.42:((S.listening&&S.levelSm>0.05)?0.55:1);
+  padGain.gain.setTargetAtTime(S.sound?padLevel()*duck:0,audioCtx.currentTime,0.35);
+}
 function updateStormAudio(now){
   if(!audioCtx || !stormHumGain) return;
   if(now-stormAudioAt<130) return;
@@ -2359,12 +2497,46 @@ function pickVoice(){
 if(synth){ pickVoice(); synth.onvoiceschanged = pickVoice; }
 
 var ttsAudio=null;
+/* barge-in: while the nebula speaks, the mic stays open on the same
+   stream (no new permission prompt). If you start talking, it stops
+   mid-sentence, drops whatever it was going to say next, and listens. */
+var speakToken=0, bargeTimer=null;
+function stopBargeWatch(){ if(bargeTimer){ clearInterval(bargeTimer); bargeTimer=null; } }
+function interruptSpeech(){
+  if(!S.speaking) return false;
+  speakToken++; stopBargeWatch();
+  if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} }
+  if(synth){ try{ synth.cancel(); }catch(e){} }
+  clearCaptionTimers();
+  S.speaking=false;
+  return true;
+}
+function armBargeIn(){
+  stopBargeWatch();
+  if(!micStream||!S.entered) return;
+  var armedAt=Date.now(), ticks=0;
+  bargeTimer=setInterval(function(){
+    if(!S.speaking||!S.entered){ stopBargeWatch(); return; }
+    if(Date.now()-armedAt<450) return; /* let our own first syllable settle */
+    /* echoCancellation is on; still ask for clearly-more-than-echo:
+       well above the adaptive VAD floor, sustained for two ticks */
+    var thr=Math.min(0.12,Math.max(0.05,noiseFloor*4));
+    if(S.rms>thr){ ticks++;
+      if(ticks>=2){ stopBargeWatch();
+        if(interruptSpeech()) startListening();
+      }
+    }else ticks=0;
+  },80);
+}
 function speak(text, done){
   showCaption(text, "nebula");
   setMode("speaking");
-  S.speaking = true; stopListening();
+  var myToken=++speakToken;
+  S.speaking = true; stopListening(); armBargeIn();
   var finished=false;
-  function finish(){ if(finished) return; finished=true; S.speaking=false; if(done) done(); }
+  function finish(){ if(finished) return; finished=true;
+    if(myToken!==speakToken) return; /* interrupted: the queue stays dropped */
+    stopBargeWatch(); S.speaking=false; if(done) done(); }
   if(!S.sound){ setTimeout(finish, Math.max(1600, text.length*(190+70*NIGHT.factor))); return; }
   /* backend voice first (BreezeBlue on tryworld.cn), browser voice fallback;
      deep night makes it lighter and slower either way */
@@ -2372,7 +2544,7 @@ function speak(text, done){
     body:JSON.stringify({text:text.slice(0,240),language:LOC.lang})})
   .then(function(r){ if(!r.ok) throw new Error("tts "+r.status); return r.blob(); })
   .then(function(blob){
-    if(finished) return;
+    if(finished||myToken!==speakToken) return;
     var url=URL.createObjectURL(blob);
     ttsAudio=new Audio(url);
     ttsAudio.volume=1-0.35*NIGHT.factor;
@@ -2642,7 +2814,7 @@ function hint(t){
 }
 
 /* ---------------- the mind (local, gentle) ---------------- */
-var SHAPE_WORDS=["月亮","星星","太阳","大海","海洋","山","花","猫","狗","心","家","北京","雪","雨","风","云","树","鸟","鱼","梦","光","妈妈","爸爸","朋友","夏天","冬天","春天","秋天","咖啡","书","歌"];
+var SHAPE_WORDS=["雪花","爱心","月亮","星星","太阳","大海","海洋","山","花","猫","狗","心","家","北京","雪","雨","风","云","树","鸟","鱼","梦","光","妈妈","爸爸","朋友","夏天","冬天","春天","秋天","咖啡","书","歌"];
 function detectShape(text){
   for(var i=0;i<SHAPE_WORDS.length;i++) if(text.indexOf(SHAPE_WORDS[i])>=0) return SHAPE_WORDS[i];
   return null;
@@ -2747,7 +2919,7 @@ function handleUtterance(text){
     var nm = extractName(text);
     if(nm){
       S.name=nm; PROFILE.name=nm; saveProfile();
-      morphToWord(nm); presenceBeat();
+      morphToWord(nm,true); presenceBeat();
       if(!PROFILE.birthday&&!PROFILE.birthdayDeclined&&LOC.lang.indexOf("zh")===0){
         S.stage="askBirthday";
         deliver(nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+
@@ -2840,8 +3012,6 @@ function enter(){
   LOC.enteredAt=Date.now(); tickClocks();
   if(!S.viewTouched) aimAtHighestConstellation();
   ripples.push({x:CX,y:CY,t0:performance.now()});
-  /* the nebula first spells your city, then lets it dissolve */
-  setTimeout(function(){ if(S.entered) morphToWord(LOC.district||LOC.city); }, 650);
   initAudio();
   scheduleShowerReminder();
 }
@@ -2859,7 +3029,7 @@ document.getElementById("enterMic").addEventListener("click", function(){
         if(!S.entered) return;
         var wtext=welcomeText();
         if(PROFILE.name&&LOC.lang.indexOf("zh")===0){
-          wtext="信号锁定，"+placeLabel()+"。欢迎来到我的世界。"+
+          wtext="欢迎来到我的世界。"+
             PROFILE.name+"，你回来了，你的星都还在。"+
             (isBirthdayToday()?"今天是你的生日，生日快乐，你的生日星亮着呢。":"")+
             (S.stage==="askBirthday"
@@ -2880,11 +3050,30 @@ document.getElementById("enterMic").addEventListener("click", function(){
   ensureMic().then(proceed)
     .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
 });
+/* the rail mirrors reality: mic lit only while a live mic track is
+   actually held, compass lit only once real orientation data has
+   arrived and constellations are showing, switches lit while open.
+   Denied or missing permission stays dim — never lit by default. */
+function syncCtlStates(){
+  function set(id,on){
+    var b=document.getElementById(id); if(!b) return;
+    b.classList.toggle("on",!!on);
+    b.classList.toggle("off",!on);
+    b.setAttribute("aria-pressed",on?"true":"false");
+  }
+  var tr=micStream&&micStream.getAudioTracks()[0];
+  set("talkBtn", !!(tr&&tr.readyState==="live"&&!tr.muted));
+  set("compassBtn", !!(S.orientOn&&S.showConst));
+  set("constBtn", !!S.showConst);
+  set("soundBtn", !!S.sound);
+  var wb=document.getElementById("weatherBtn");
+  if(wb){ wb.classList.toggle("on",!!WEATHER.sim);
+    wb.setAttribute("aria-pressed",WEATHER.sim?"true":"false"); }
+}
 var constBtn=document.getElementById("constBtn");
 function setConstellations(on){
   S.showConst=!!on;
-  constBtn.classList.toggle("off",!S.showConst);
-  constBtn.setAttribute("aria-pressed",S.showConst?"true":"false");
+  syncCtlStates();
   if(!S.showConst){
     document.getElementById("skyName").textContent="";
     document.getElementById("skySub").textContent="";
@@ -2922,9 +3111,7 @@ document.getElementById("talkBtn").addEventListener("click", function(){
   if(S.listening){
     stopListening(); setMode("idle"); hint("点话筒，继续说");
   }else{
-    if(synth) synth.cancel();
-    if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} }
-    S.speaking=false;
+    interruptSpeech();
     ensureMic().then(function(){ startListening(); })
       .catch(function(){ if(SR) startBrowserRecog();
         else hint("没拿到麦克风，检查一下浏览器权限"); });
@@ -2933,7 +3120,7 @@ document.getElementById("talkBtn").addEventListener("click", function(){
 var soundBtn=document.getElementById("soundBtn");
 soundBtn.addEventListener("click", function(){
   S.sound=!S.sound;
-  soundBtn.classList.toggle("off",!S.sound);
+  syncCtlStates();
   if(!S.sound){ if(synth) synth.cancel(); if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} } }
   if(padGain && audioCtx) padGain.gain.linearRampToValueAtTime(S.sound?padLevel():0, audioCtx.currentTime+0.8);
 });
@@ -2944,7 +3131,7 @@ document.getElementById("leaveBtn").addEventListener("click", function(){
   hideStarReview();
   captionToken++; clearCaptionTimers(); interimLine=null;
   dialogueEl.innerHTML="";
-  if(synth) synth.cancel(); if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} } S.speaking=false;
+  interruptSpeech(); speakToken++; stopBargeWatch(); S.speaking=false;
   setMode("idle"); hint("");
 });
 
@@ -3052,6 +3239,7 @@ function frame(now){
   WEATHER.meteor+=(WEATHER.meteorT-WEATHER.meteor)*weatherEase;
   WEATHER.storm +=(WEATHER.stormT -WEATHER.storm )*(1-Math.exp(-dt*0.8));
   updateStormAudio(now);
+  updatePadAudio(now);
 
   /* morph easing */
   if(S.morphT===1 && now>S.morphHoldUntil) S.morphT=0;
@@ -3125,10 +3313,33 @@ function frame(now){
   var cx = CX + S.parX*-16, cy = CY + S.parY*-11;
   /* a small black hole deep in the nebula, slowly orbiting the core;
      restrained — a dark point with a warm accretion glow, never the hero */
-  var bhAng=t*0.045+2.2;
+  var bhAng=t*0.15+2.2;
   var bhx=cx+Math.cos(bhAng)*R*0.36*nebRecede,
       bhy=cy+Math.sin(bhAng)*R*0.21*nebRecede,
       bhR=Math.max(7,R*0.052)*nebRecede;
+  if(!bhExitActive && bhExitQueue.length){
+    bhExitActive=bhExitQueue.shift();
+    bhExitActive.exitT0=now;
+    bhExitActive.exitFromX=bhCurX<-100?bhx:bhCurX;
+    bhExitActive.exitFromY=bhCurY<-100?bhy:bhCurY;
+  }
+  if(bhExitActive){
+    var exAge=(now-bhExitActive.exitT0)/1000, exGs=bhExitActive;
+    var ease=function(x){ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); };
+    if(exAge<0.9){ /* travel to the leaving star */
+      var k1=ease(exAge/0.9);
+      bhx=lerp(exGs.exitFromX,exGs.sx,k1); bhy=lerp(exGs.exitFromY,exGs.sy,k1);
+    }else if(exAge<2.1){ /* swallow: hover on the star */
+      bhx=exGs.sx; bhy=exGs.sy; bhR*=1+0.35*Math.sin((exAge-0.9)/1.2*Math.PI);
+    }else if(exAge<3.0){ /* return to orbit */
+      var k2=ease((exAge-2.1)/0.9);
+      bhx=lerp(exGs.sx,bhx,k2); bhy=lerp(exGs.sy,bhy,k2);
+    }else{
+      exGs.exiting=false; exGs.arrived=false; exGs.arriveAt=Infinity;
+      bhExitActive=null;
+    }
+  }
+  bhCurX=bhx; bhCurY=bhy;
   var cosY=Math.cos(S.rotY), sinY=Math.sin(S.rotY);
   var cosX=Math.cos(S.rotX), sinX=Math.sin(S.rotX);
   var swirl = S.mid*0.35 + think*1.15;
@@ -3282,8 +3493,8 @@ function frame(now){
     var depth=0.45+0.55*Math.max(0,Math.min(1,(1-rz3)/2));
     var sparkle = p.band===2 ? (0.7+S.high*1.6) : 1;
     var size=p.sz*persp*(0.92+boost*1.15)*sparkle*(morph>0.5?0.75:1)*(1-0.22*focusE)
-      *(1+0.18*WEATHER.clear);
-    ctx.globalAlpha=Math.min(0.96,(0.14+depth*depth*0.68)*(0.82+boost*0.85)
+      *(1+0.18*WEATHER.clear)*(0.62+0.62*depth);
+    ctx.globalAlpha=Math.min(0.98,(0.05+depth*depth*depth*0.95)*(0.82+boost*0.85)
       *(1+0.3*WEATHER.clear)*breathLight)*nebDim*(1-0.34*WEATHER.fog);
     /* colour flows through the nebula with the voice */
     var flowBucket=p.bucket+Math.round(S.levelSm*5+Math.sin(t*0.6-p.rr*4.2+p.ph)*1.6);
@@ -3458,7 +3669,7 @@ function frame(now){
     var gs=signalStars[gi2];
     var gx2=CX+gs.nx*Math.min(W,H)*0.54*(1-0.18*focusE)+S.parX*10*gs.nx;
     var gy2=CY+gs.ny*Math.min(W,H)*0.54*(1-0.18*focusE)+S.parY*8*gs.ny;
-    gs.sx=gx2; gs.sy=gy2;
+    if(!gs.exiting){ gs.sx=gx2; gs.sy=gy2; }
     if(!gs.arrived){
       if(S.entered && signalStarted && now>=gs.arriveAt){
         gs.arrived=true; gs.flashT0=now; gs.flashKind="arrive";
@@ -3478,6 +3689,25 @@ function frame(now){
     var warmFlash=knocking||gs.flashKind==="knock"||gs.flashKind==="reply"||gs.flashKind==="arrive";
     var gtw=0.45+0.55*Math.abs(Math.sin(t*gs.tw+gs.ph));
     var gDim=(1-0.55*focusE)*arriveEase;
+    if(gs.exiting && bhExitActive===gs){
+      var exA=(now-gs.exitT0)/1000;
+      if(exA>=0.9){
+        var suck=Math.min(1,(exA-0.9)/1.2);
+        var sAng=suck*suck*9+gs.ph, sRad=(1-suck)*(1-suck)*46;
+        gx2=bhCurX+Math.cos(sAng)*sRad;
+        gy2=bhCurY+Math.sin(sAng)*sRad*0.62;
+        gDim*=1-suck*0.92;
+        /* halo converging into the hole */
+        ctx.globalAlpha=(1-suck)*0.6;
+        ctx.strokeStyle="rgba(255,224,178,0.85)"; ctx.lineWidth=1.4;
+        ctx.beginPath();
+        ctx.arc(bhCurX,bhCurY,10+(1-suck)*64,0,Math.PI*2); ctx.stroke();
+        ctx.globalAlpha=(1-suck)*0.35;
+        ctx.strokeStyle="rgba(196,200,255,0.8)";
+        ctx.beginPath();
+        ctx.arc(bhCurX,bhCurY,6+(1-suck)*40,0,Math.PI*2); ctx.stroke();
+      }
+    }
     ctx.globalAlpha=(0.16+gtw*0.3+flash*0.35)*gDim;
     ctx.strokeStyle=warmFlash&&flash>0.05?"rgba(255,207,158,0.7)":"rgba(159,216,255,0.5)";
     ctx.lineWidth=1;

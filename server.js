@@ -1152,11 +1152,11 @@ const server = http.createServer(async (req, res) => {
       const knockSeq = Math.max(0, Math.min(1e6, Number(args.knockSeq) || 0));
       const knockTarget = String(args.knockTarget || "").slice(0, 64);
       const knockTimes = prev ? (prev.knockTimes || {}) : {};
-      /* targeted knock, anti-spam: same sender at most one delivered knock / 60s */
+      /* targeted knock, anti-spam: same sender at most one delivered knock / 30s */
       if (knockSeq > ((prev && prev.knockSeq) || 0) && knockTarget && knockTarget !== id) {
         const target = presence.get(knockTarget);
         const lastKnockAt = ((prev && prev.knockTimes) || {})[knockTarget] || 0;
-        if (target && now - lastKnockAt > 60000) {
+        if (target && now - lastKnockAt > 30000) {
           target.pendingKnocks = target.pendingKnocks || [];
           if (target.pendingKnocks.length < 5)
             target.pendingKnocks.push({ fromId: id, fromName: name || (district ? district + "的一颗星" : city + "的一颗星") });
