@@ -640,10 +640,13 @@ function edgeTts(text, langKey) {
     const chromium = process.env.EDGE_CHROMIUM || "143.0.3650.75";
     const major = chromium.split(".")[0];
     const id = crypto.randomUUID().replace(/-/g, "");
-    const reqPath = "/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + EDGE_TOKEN +
+    /* Microsoft migrated read-aloud off speech.platform.bing.com (403 for
+       everyone since ~Oct 2026) to api.msedgeservices.com; same token and
+       Sec-MS-GEC, key param renamed. Verified live 2026-12-18. */
+    const reqPath = "/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=" + EDGE_TOKEN +
       "&Sec-MS-GEC=" + edgeGec() + "&Sec-MS-GEC-Version=1-" + chromium + "&ConnectionId=" + id;
     const req = https.request({
-      host: "speech.platform.bing.com", path: reqPath, timeout: 6000,
+      host: "api.msedgeservices.com", path: reqPath, timeout: 6000,
       headers: {
         Connection: "Upgrade", Upgrade: "websocket",
         "Sec-WebSocket-Version": "13",
