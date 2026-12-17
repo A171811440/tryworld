@@ -464,9 +464,14 @@ const LIMITS = {
   ttsPerDay: envInt("LIMIT_TTS_PER_DAY", 300, 1, 100000),
   sttPerMin: envInt("LIMIT_STT_PER_MIN", 10, 1, 600),
   sttPerDay: envInt("LIMIT_STT_PER_DAY", 150, 1, 100000),
+  /* live interim captions: ~1 partial/sec while speaking, separate
+     budget so they never eat the final-transcript allowance */
+  sttPartialPerMin: envInt("LIMIT_STT_PARTIAL_PER_MIN", 40, 1, 600),
+  sttPartialPerDay: envInt("LIMIT_STT_PARTIAL_PER_DAY", 1000, 1, 100000),
   globalRespondPerDay: envInt("LIMIT_GLOBAL_RESPOND_PER_DAY", 1500, 1, 1000000),
   globalTtsPerDay: envInt("LIMIT_GLOBAL_TTS_PER_DAY", 1500, 1, 1000000),
   globalSttPerDay: envInt("LIMIT_GLOBAL_STT_PER_DAY", 800, 1, 1000000),
+  globalSttPartialPerDay: envInt("LIMIT_GLOBAL_STT_PARTIAL_PER_DAY", 6000, 1, 1000000),
   globalPerMin: envInt("LIMIT_GLOBAL_PER_MIN", 90, 1, 10000),
   ipInflight: envInt("LIMIT_IP_INFLIGHT", 2, 1, 50),
   globalInflight: envInt("LIMIT_GLOBAL_INFLIGHT", 24, 1, 500),
@@ -476,22 +481,27 @@ const KIND = {
   respond: { perMin: LIMITS.respondPerMin, perDay: LIMITS.respondPerDay, globalDay: LIMITS.globalRespondPerDay },
   tts: { perMin: LIMITS.ttsPerMin, perDay: LIMITS.ttsPerDay, globalDay: LIMITS.globalTtsPerDay },
   stt: { perMin: LIMITS.sttPerMin, perDay: LIMITS.sttPerDay, globalDay: LIMITS.globalSttPerDay },
+  /* partials are best-effort captions: overrunning their budget just
+     drops captions (no strike/ban), and they stay out of the shared
+     global-minute pool so finals/respond/tts are never starved */
+  sttPartial: { perMin: LIMITS.sttPartialPerMin, perDay: LIMITS.sttPartialPerDay,
+    globalDay: LIMITS.globalSttPartialPerDay, noStrike: true, skipGlobalMin: true },
 };
 function beijingDay() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
 }
 const ipState = new Map(); // ip -> {day, min:{kind:[ts]}, dayCount:{kind:n}, strikes:[ts], bannedUntil, banLevel, inflight}
 let globalDay = beijingDay();
-const globalCount = { respond: 0, tts: 0, stt: 0 };
+const globalCount = { respond: 0, tts: 0, stt: 0, sttPartial: 0 };
 let globalMin = []; // timestamps of all paid-endpoint calls
 let globalInflight = 0;
 function stateFor(ip) {
   const day = beijingDay();
-  if (day !== globalDay) { globalDay = day; globalCount.respond = globalCount.tts = globalCount.stt = 0; }
+  if (day !== globalDay) { globalDay = day; globalCount.respond = globalCount.tts = globalCount.stt = globalCount.sttPartial = 0; }
   let st = ipState.get(ip);
   if (!st) {
-    st = { day, min: { respond: [], tts: [], stt: [], misc: [] },
-           dayCount: { respond: 0, tts: 0, stt: 0 },
+    st = { day, min: { respond: [], tts: [], stt: [], sttPartial: [], misc: [] },
+           dayCount: { respond: 0, tts: 0, stt: 0, sttPartial: 0 },
            strikes: [], bannedUntil: 0, banLevel: 0, inflight: 0 };
     ipState.set(ip, st);
     if (ipState.size > 20000) { // prune idle, unbanned entries only
@@ -500,7 +510,7 @@ function stateFor(ip) {
         if (v.bannedUntil < now && !v.inflight && now - (v.min.respond.at(-1) || 0) > 3600000) ipState.delete(k);
     }
   }
-  if (st.day !== day) { st.day = day; st.dayCount = { respond: 0, tts: 0, stt: 0 }; }
+  if (st.day !== day) { st.day = day; st.dayCount = { respond: 0, tts: 0, stt: 0, sttPartial: 0 }; }
   return st;
 }
 function strike(st, now) {
@@ -527,8 +537,11 @@ function guard(ip, kind) {
     return degrade("rules", Math.ceil((st.bannedUntil - now) / 1000));
   globalMin = globalMin.filter((t) => now - t < 60000);
   st.min[kind] = st.min[kind].filter((t) => now - t < 60000);
-  if (st.min[kind].length >= cfg.perMin) { strike(st, now); return degrade("rules", 60); }
-  if (globalMin.length >= LIMITS.globalPerMin) return degrade("rules", 60);
+  if (st.min[kind].length >= cfg.perMin) {
+    if (!cfg.noStrike) strike(st, now);
+    return degrade("rules", 60);
+  }
+  if (!cfg.skipGlobalMin && globalMin.length >= LIMITS.globalPerMin) return degrade("rules", 60);
   if (globalCount[kind] >= cfg.globalDay) return degrade("rules", 3600);
   if (st.dayCount[kind] >= cfg.perDay) {
     if (kind !== "respond") return { ok: false, retryAfter: 3600 };
@@ -539,7 +552,7 @@ function guard(ip, kind) {
   }
   st.min[kind].push(now);
   st.dayCount[kind]++;
-  globalMin.push(now);
+  if (!cfg.skipGlobalMin) globalMin.push(now);
   globalCount[kind]++;
   return kind === "respond" ? { tier: "paid" } : { ok: true };
 }
@@ -671,7 +684,7 @@ function edgeTts(text, langKey) {
         '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}'));
       const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" +
         voice.slice(0, 5) + "'><voice name='" + voice +
-        "'><prosody pitch='+8%' rate='+8%' volume='+0%'>" + xmlEscape(text) + "</prosody></voice></speak>";
+        "'><prosody pitch='+0%' rate='-5%' volume='+0%'>" + xmlEscape(text) + "</prosody></voice></speak>";
       sock.write(wsFrame("X-RequestId:" + id + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + ts + "\r\nPath:ssml\r\n\r\n" + ssml));
       let buf = Buffer.alloc(0);
       const chunks = [];
@@ -1024,7 +1037,7 @@ const HF_STT_ENDPOINTS = [
   ["hf-audio-whisper-large-v3", "transcribe"],
 ];
 let hfRotate = 0;
-async function serverTranscribe(audio, type, ext, lang) {
+async function serverTranscribe(audio, type, ext, lang, partial) {
   const errors = [];
   /* Tier 1: SiliconFlow SenseVoiceSmall (free tier, owner key).
      Official docs list only file+model — no language field, so lang
@@ -1035,10 +1048,18 @@ async function serverTranscribe(audio, type, ext, lang) {
       const text = await openAiStt({
         base: process.env.SILICONFLOW_BASE_URL || "https://api.siliconflow.cn/v1",
         apiKey: process.env.SILICONFLOW_API_KEY,
-        model, audio, type, ext, timeoutMs: 30000 });
-      return { text, engine: "siliconflow", model };
+        model, audio, type, ext, timeoutMs: partial ? 5000 : 30000 });
+      return { text, engine: "siliconflow", model, partial: !!partial };
     } catch (e) { errors.push("siliconflow: " + e.message); }
   }
+  /* Interim captions are siliconflow-only: it is the one fast free
+     tier. Falling through to the HF Space chain would take seconds
+     and clog the caption pipeline, so a partial that cannot use it
+     simply yields no caption; the final transcript (full audio,
+     after the visitor stops) still runs the whole chain and
+     corrects whatever the interim line showed. SiliconFlow has no
+     documented streaming ASR endpoint, hence chunked re-uploads. */
+  if (partial) throw new Error(errors.join("; ") || "partial: siliconflow not configured");
   /* Tier 2: HF Inference Providers router (OpenAI-compatible,
      documented at huggingface.co/docs/inference-providers/routing).
      Needs a token allowed to call Inference Providers; a plain READ
@@ -1129,6 +1150,7 @@ const server = http.createServer(async (req, res) => {
         limits: { respondPerMin: LIMITS.respondPerMin, respondPerDay: LIMITS.respondPerDay,
           ttsPerMin: LIMITS.ttsPerMin, ttsPerDay: LIMITS.ttsPerDay,
           sttPerMin: LIMITS.sttPerMin, sttPerDay: LIMITS.sttPerDay,
+          sttPartialPerMin: LIMITS.sttPartialPerMin, sttPartialPerDay: LIMITS.sttPartialPerDay,
           globalRespondPerDay: LIMITS.globalRespondPerDay,
           globalTtsPerDay: LIMITS.globalTtsPerDay,
           globalSttPerDay: LIMITS.globalSttPerDay },
@@ -1201,7 +1223,8 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/api/transcribe" && req.method === "POST") {
       const ip = clientIp(req);
       if (!originOk(req, ip)) return sendJson(res, 403, { error: "forbidden origin" });
-      const gate = guard(ip, "stt");
+      const partial = u.searchParams.get("partial") === "1";
+      const gate = guard(ip, partial ? "sttPartial" : "stt");
       if (!gate.ok) return tooMany(res, gate.retryAfter);
       const release = acquire(ip);
       if (!release) return tooMany(res, 5);
@@ -1241,9 +1264,12 @@ const server = http.createServer(async (req, res) => {
         const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg"
           : type.includes("mpeg") ? "mp3" : "webm";
         const lang = (u.searchParams.get("language") || "zh-CN").split("-")[0];
-        const out = await serverTranscribe(audio, type, ext, lang);
+        const out = await serverTranscribe(audio, type, ext, lang, partial);
         return sendJson(res, 200, out);
       } catch (e) {
+        /* a failed interim caption is not an error worth surfacing:
+           empty text, the next chunk or the final will land */
+        if (partial) return sendJson(res, 200, { text: "", partial: true });
         console.error("transcribe failed:", e.message);
         return sendJson(res, 502, { error: "transcribe failed",
           detail: String(e.message || "").slice(0, 300) });

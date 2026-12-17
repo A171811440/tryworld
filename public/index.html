@@ -369,7 +369,7 @@ function resize(){
   wave.width = Math.max(320, Math.round((wave.clientWidth||420)*2)); wave.height = 68;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   CX = W/2; CY = H*(W<640?0.335:0.40);
-  R = Math.min(W,H)*(W<640?0.30:0.315);
+  R = Math.min(W,H)*(W<640?0.34:0.355);
   ctx.fillStyle = "#03040a"; ctx.fillRect(0,0,W,H);
 }
 window.addEventListener("resize", resize); resize();
@@ -1411,6 +1411,15 @@ function onOrientation(ev){
   if(typeof syncCtlStates==="function") syncCtlStates();
 }
 var orientListening=false;
+function disableOrientation(){
+  if(orientListening){
+    window.removeEventListener("deviceorientationabsolute",onOrientation,true);
+    window.removeEventListener("deviceorientation",onOrientation,true);
+    orientListening=false;
+  }
+  S.orientOn=false;
+  if(typeof syncCtlStates==="function") syncCtlStates();
+}
 function enableOrientation(){
   var DOE=window.DeviceOrientationEvent;
   if(!DOE){
@@ -1660,8 +1669,8 @@ function renderMoonSprite(){
 }
 function drawMoon(t,focusE,nf){
   var mr=W<640?23:Math.max(30,Math.min(38,Math.min(W,H)*0.045));
-  var mx=Math.min(W-mr-34,CX+R*1.48);
-  var my=Math.max(mr+76,CY-R*1.02);
+  var mx=Math.min(W-mr-34,CX+R*1.31);
+  var my=Math.max(mr+76,CY-R*0.90);
   MOON.x=mx; MOON.y=my; MOON.r=mr;
   /* fog and rain swallow the moon first; deep night rests it */
   var dim=(1-0.55*focusE)*(1-0.16*nf)*
@@ -2335,7 +2344,14 @@ function morphToWord(word, forceText){
     if(data[(y*420+x)*4+3] > 120) pts.push([(x-210)/210,(y-105)/210]);
   }
   if(!pts.length) return;
-  var count = Math.min(parts.length, Math.max(900, pts.length*2));
+  var mnx=9,mxx=-9,mny=9,mxy=-9;
+  pts.forEach(function(q){ if(q[0]<mnx)mnx=q[0]; if(q[0]>mxx)mxx=q[0];
+    if(q[1]<mny)mny=q[1]; if(q[1]>mxy)mxy=q[1]; });
+  S.morphBW=Math.max(0.05,(mxx-mnx)*1.15); S.morphBH=Math.max(0.05,(mxy-mny)*1.15);
+  S.morphCX=(mnx+mxx)/2*1.15; S.morphCY=(mny+mxy)/2*1.15;
+  S.morphFull=isShape;
+  var count = isShape ? Math.floor(parts.length*0.88)
+    : Math.min(parts.length, Math.max(900, pts.length*2));
   for(var i=0;i<parts.length;i++){
     if(i<count){
       var p = pts[(Math.random()*pts.length)|0];
@@ -2346,11 +2362,16 @@ function morphToWord(word, forceText){
   }
   /* shuffle assignment so morph gathers from everywhere */
   parts.sort(function(){ return Math.random()-0.5; });
-  S.morphT = 1; S.morphHoldUntil = performance.now()+(isShape?4300:3400);
+  S.morphT = 1; S.morphHoldUntil = performance.now()+(isShape?6600:3400);
 }
 
 /* ---------------- audio: mic analysis + ambient pad ---------------- */
 var audioCtx=null, analyser=null, micStream=null, freqData=null, timeData=null, padGain=null;
+/* micEnabled is the visitor's switch, separate from browser
+   permission: turning it off stops the tracks outright; turning it
+   back on re-acquires the mic, which the browser allows silently
+   once permission was granted (no second prompt). */
+var micEnabled=false;
 var recStream=null, micGainNode=null, noiseFloor=0.008;
 function micConstraints(){
   /* quiet, normal speech must register: browser AGC on, and noise
@@ -2360,6 +2381,7 @@ function micConstraints(){
 }
 var micPromise=null;
 function ensureMic(){
+  if(!micEnabled) return Promise.reject(new Error("mic off"));
   var tr=micStream&&micStream.getAudioTracks()[0];
   if(tr&&tr.readyState==="live") return Promise.resolve(micStream);
   if(micPromise) return micPromise;
@@ -2463,7 +2485,7 @@ function updateStormAudio(now){
   stormCrackleGain.gain.setTargetAtTime(on*0.016*sputter,ct,0.03);
 }
 function readMic(){
-  if(!analyser || !micStream) return false;
+  if(!analyser || !micStream){ S.rms=0; S.level=0; return false; }
   analyser.getByteTimeDomainData(timeData);
   analyser.getByteFrequencyData(freqData);
   var sum=0;
@@ -2513,7 +2535,7 @@ function interruptSpeech(){
 }
 function armBargeIn(){
   stopBargeWatch();
-  if(!micStream||!S.entered) return;
+  if(!micEnabled||!micStream||!S.entered) return;
   var armedAt=Date.now(), ticks=0;
   bargeTimer=setInterval(function(){
     if(!S.speaking||!S.entered){ stopBargeWatch(); return; }
@@ -2597,17 +2619,62 @@ var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var recog=null, recogWanted=false;
 var recActive=false, recorder2=null, recChunks2=[], recOnset=0,
     recLastVoice=0, recStartAt=0, recTimer2=null, recUploading=false;
+/* live interim captions: while you speak, the audio-so-far is
+   re-uploaded about once a second for a faint provisional line on
+   the right; when you stop, the complete recording is transcribed
+   again and that final text replaces (corrects) the interim line.
+   One interim request in flight at a time, sequence+session guards
+   so a slow old reply can never overwrite newer words, and the mic
+   stream is the same one ensureMic() already granted. */
+var recSession=0, recBytes=0, recRestart=false,
+    interimSeq=0, interimInflight=false, interimAbort=null,
+    interimLastAt=0, interimCount=0, interimText="";
+function cleanInterim(t){
+  return String(t||"").replace(/<\|[^|]*\|>/g,"")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,"").trim();
+}
+function cancelInterim(){
+  recSession++; interimInflight=false;
+  if(interimAbort){ try{ interimAbort.abort(); }catch(e){} interimAbort=null; }
+}
+function sendInterim(session){
+  if(interimInflight||session!==recSession||!recActive||!recChunks2.length) return;
+  var seq=++interimSeq;
+  interimInflight=true; interimLastAt=Date.now(); interimCount++;
+  var blob=new Blob(recChunks2.slice(),
+    {type:(recorder2&&recorder2.mimeType)||"audio/webm"});
+  var opts={method:"POST",
+    headers:{"content-type":blob.type||"audio/webm"},body:blob};
+  if(window.AbortController){ interimAbort=new AbortController(); opts.signal=interimAbort.signal; }
+  fetch("/api/transcribe?partial=1&language="+encodeURIComponent(LOC.lang),opts)
+  .then(function(r){ if(!r.ok) throw new Error("stt "+r.status); return r.json(); })
+  .then(function(d){
+    if(session!==recSession||seq!==interimSeq||!recActive) return;
+    var t=cleanInterim(d.text);
+    if(t&&t!==interimText){ interimText=t; showCaption(t,"user",true); }
+  })
+  .catch(function(){ /* interim is best-effort; final still lands */ })
+  .then(function(){ if(seq===interimSeq) interimInflight=false; });
+}
 function recMime2(){ var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
   for(var i=0;i<c.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
 function startRecorder(){
-  if(recActive||!micStream||!window.MediaRecorder||S.speaking) return false;
+  if(!micEnabled||recActive||!micStream||!window.MediaRecorder||S.speaking) return false;
   try{ var mime=recMime2(); var ropts={audioBitsPerSecond:64000}; if(mime) ropts.mimeType=mime;
     recorder2=new MediaRecorder(recStream||micStream,ropts); }
   catch(e){ return false; }
-  recChunks2=[]; recOnset=0; recStartAt=Date.now(); recActive=true;
-  recorder2.ondataavailable=function(e){ if(e.data&&e.data.size) recChunks2.push(e.data); };
+  recChunks2=[]; recBytes=0; recOnset=0; recStartAt=Date.now(); recActive=true;
+  var session=++recSession;
+  interimSeq=0; interimInflight=false; interimLastAt=0; interimCount=0; interimText="";
+  recorder2.ondataavailable=function(e){
+    if(e.data&&e.data.size){ recChunks2.push(e.data); recBytes+=e.data.size; } };
   recorder2.onstop=function(){
     var chunks=recChunks2; recChunks2=[]; recActive=false;
+    if(recRestart){ /* silent pre-roll rotation, see timer below */
+      recRestart=false; recOnset=0;
+      if(S.entered&&!S.speaking) startRecorder();
+      return;
+    }
     if(recOnset&&chunks.length&&!recUploading){
       uploadRec(new Blob(chunks,{type:recorder2.mimeType||"audio/webm"}));
     } else if(S.entered&&!S.speaking){ startListening(); }
@@ -2629,7 +2696,20 @@ function startRecorder(){
     }else{ voiceTicks=0;
       if(recOnset&&S.rms>vadThr*0.75) recLastVoice=now; }
     var seg=recOnset?now-recOnset:0;
-    if((recOnset&&now-recLastVoice>1000&&seg>500)||seg>20000||(!recOnset&&now-recStartAt>20000)){
+    /* no speech yet: rotate the recorder every 6s so the interim
+       prefix (and the final clip) never carries a long silent head */
+    if(!recOnset&&now-recStartAt>6000){
+      clearInterval(recTimer2); recRestart=true;
+      try{ recorder2.stop(); }catch(e){ recActive=false; recRestart=false; }
+      return;
+    }
+    /* interim caption: first at ~0.9s of speech, then ~1/sec,
+       single-flight (a slow reply just skips a beat), capped so a
+       20s monologue cannot spam the transcription budget */
+    if(recOnset&&seg>=900&&seg<18000&&interimCount<14&&
+       now-interimLastAt>=1000&&recBytes>=6000&&now-recLastVoice<1200)
+      sendInterim(session);
+    if((recOnset&&now-recLastVoice>1000&&seg>500)||seg>20000){
       clearInterval(recTimer2);
       try{ recorder2.stop(); }catch(e){ recActive=false; }
     }
@@ -2641,7 +2721,10 @@ function uploadRec(blob){
   /* not thinking yet: first the words land on the right of the
      dialogue, only then does the nebula start to think */
   recUploading=true; S.listening=false;
-  showCaption("…","user",true);
+  /* stop the interim pipeline; this complete-audio transcript is
+     the correction pass and settles over the provisional line */
+  cancelInterim();
+  if(!interimText) showCaption("…","user",true);
   setMode("thinking");
   fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
     {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
@@ -2666,11 +2749,12 @@ function uploadRec(blob){
   });
 }
 function startListening(){
-  if(S.speaking||!S.entered) return;
+  if(!micEnabled||S.speaking||!S.entered) return;
   if(micStream&&window.MediaRecorder){ if(startRecorder()) return; }
   startBrowserRecog();
 }
 function startBrowserRecog(){
+  if(!micEnabled) return;
   if(!SR){ hint("这个浏览器听不懂语音，换个浏览器试试"); return; }
   if(S.speaking) return;
   recogWanted = true;
@@ -2703,11 +2787,43 @@ function startBrowserRecog(){
   catch(e){ /* already running */ }
 }
 function stopListening(){
-  recogWanted=false;
+  recogWanted=false; cancelInterim();
   if(recActive){ clearInterval(recTimer2); recOnset=0;
     try{ recorder2.stop(); }catch(e){ recActive=false; } }
   if(recog && S.listening){ try{ recog.stop(); }catch(e){} }
   S.listening=false;
+}
+/* the microphone button is a switch: lit+granted -> click closes
+   the mic (recording and barge-in watch stop, tracks end, button
+   dims); click again reopens it on the existing grant. Nothing
+   auto-restarts listening while it is off. */
+function setMicEnabled(on, quiet){
+  if(on){
+    micEnabled=true; syncCtlStates();
+    ensureMic().then(function(){
+      syncCtlStates();
+      if(!micEnabled||!S.entered) return;
+      if(S.speaking) armBargeIn(); else startListening();
+    }).catch(function(){
+      if(SR&&S.entered){ startBrowserRecog(); }
+      else{ micEnabled=false; syncCtlStates();
+        hint("没拿到麦克风，检查一下浏览器权限"); }
+    });
+    return;
+  }
+  micEnabled=false;
+  stopListening(); stopBargeWatch();
+  if(micStream){
+    micStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} });
+    micStream=null; recStream=null;
+  }
+  S.rms=0; S.level=0;
+  if(interimLine&&interimLine.parentNode) interimLine.parentNode.removeChild(interimLine);
+  interimLine=null; interimText="";
+  if(!S.speaking) setMode("idle");
+  syncCtlStates();
+  if(!quiet) hint(LOC.lang.indexOf("zh")===0
+    ?"麦克风关了，点话筒再打开":"Microphone off — tap it to reopen");
 }
 
 /* ---------------- dialogue stream ----------------
@@ -3047,8 +3163,10 @@ document.getElementById("enterMic").addEventListener("click", function(){
       }else sayWelcome();
     });
   };
+  micEnabled=true;
   ensureMic().then(proceed)
-    .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
+    .catch(function(){ micEnabled=false; syncCtlStates();
+      hint("没拿到麦克风，检查一下浏览器权限"); });
 });
 /* the rail mirrors reality: mic lit only while a live mic track is
    actually held, compass lit only once real orientation data has
@@ -3062,7 +3180,7 @@ function syncCtlStates(){
     b.setAttribute("aria-pressed",on?"true":"false");
   }
   var tr=micStream&&micStream.getAudioTracks()[0];
-  set("talkBtn", !!(tr&&tr.readyState==="live"&&!tr.muted));
+  set("talkBtn", !!(micEnabled&&tr&&tr.readyState==="live"&&!tr.muted));
   set("compassBtn", !!(S.orientOn&&S.showConst));
   set("constBtn", !!S.showConst);
   set("soundBtn", !!S.sound);
@@ -3084,7 +3202,16 @@ constBtn.addEventListener("click", function(){
   hint(S.showConst?"星座亮起来了":"星座先藏起来");
 });
 document.getElementById("compassBtn").addEventListener("click", function(){
-  initAudio(); setConstellations(true); enableOrientation();
+  initAudio();
+  /* switch, like the mic: on -> click stops orientation listening
+     and hides the constellations; off -> click re-asks (silently,
+     once granted) and shows them again */
+  if(orientListening){
+    disableOrientation(); setConstellations(false);
+    hint("朝向关了，星座先藏起来");
+    return;
+  }
+  setConstellations(true); enableOrientation();
   maybeAnnounceShower();   /* raising the phone to the sky: name the shower */
 });
 /* weather simulation preview: the wind button opens the picker,
@@ -3108,14 +3235,7 @@ weatherSimPanel.addEventListener("click", function(e){
 });
 document.getElementById("talkBtn").addEventListener("click", function(){
   initAudio();
-  if(S.listening){
-    stopListening(); setMode("idle"); hint("点话筒，继续说");
-  }else{
-    interruptSpeech();
-    ensureMic().then(function(){ startListening(); })
-      .catch(function(){ if(SR) startBrowserRecog();
-        else hint("没拿到麦克风，检查一下浏览器权限"); });
-  }
+  setMicEnabled(!micEnabled);
 });
 var soundBtn=document.getElementById("soundBtn");
 soundBtn.addEventListener("click", function(){
@@ -3127,7 +3247,7 @@ soundBtn.addEventListener("click", function(){
 document.getElementById("leaveBtn").addEventListener("click", function(){
   S.entered=false; S.viewTouched=false; document.body.classList.remove("entered");
   closeWeatherSimPanel(); setWeatherSim(null,true);   /* preview never outlives the visit */
-  stopListening(); resetSignalSimulation();
+  setMicEnabled(false,true); resetSignalSimulation();
   hideStarReview();
   captionToken++; clearCaptionTimers(); interimLine=null;
   dialogueEl.innerHTML="";
@@ -3314,8 +3434,8 @@ function frame(now){
   /* a small black hole deep in the nebula, slowly orbiting the core;
      restrained — a dark point with a warm accretion glow, never the hero */
   var bhAng=t*0.15+2.2;
-  var bhx=cx+Math.cos(bhAng)*R*0.36*nebRecede,
-      bhy=cy+Math.sin(bhAng)*R*0.21*nebRecede,
+  var bhx=cx+Math.cos(bhAng)*R*0.32*nebRecede,
+      bhy=cy+Math.sin(bhAng)*R*0.185*nebRecede,
       bhR=Math.max(7,R*0.052)*nebRecede;
   if(!bhExitActive && bhExitQueue.length){
     bhExitActive=bhExitQueue.shift();
@@ -3426,6 +3546,15 @@ function frame(now){
     ctx.stroke();
   });
 
+  /* morph shapes fit the whole screen on their own scale,
+     independent of the nebula radius; spelled words stay capped */
+  var morphFit=scale*0.92, morphCx=cx, morphCy=cy;
+  if(S.morphBW){
+    morphFit=S.morphFull
+      ? Math.min(0.94*W/S.morphBW, 0.80*H/S.morphBH)
+      : Math.min(0.82*W/S.morphBW, 0.52*H/S.morphBH);
+    morphCx=W/2; morphCy=H*0.46;
+  }
   /* particles */
   var bandBoost=[S.bass,S.mid,S.high];
   for(var i=0;i<parts.length;i++){
@@ -3447,7 +3576,8 @@ function frame(now){
     var persp=1/(1+rz3*0.22);
     var sx2=cx+rx2*scale*persp, sy2=cy+ry2*scale*persp;
     if(morph>0.001 && p.hasMorph){
-      var tx=cx+p.mx*scale*0.92, ty=cy+p.my*scale*0.92;
+      var tx=morphCx+(p.mx-(S.morphCX||0))*morphFit,
+          ty=morphCy+(p.my-(S.morphCY||0))*morphFit;
       sx2=lerp(sx2,tx,morph); sy2=lerp(sy2,ty,morph);
     }
     /* smoke-like flow: slow curl drift over the whole field */
@@ -3492,10 +3622,11 @@ function frame(now){
     if(sx2<-30||sx2>W+30||sy2<-30||sy2>H+30) continue;
     var depth=0.45+0.55*Math.max(0,Math.min(1,(1-rz3)/2));
     var sparkle = p.band===2 ? (0.7+S.high*1.6) : 1;
-    var size=p.sz*persp*(0.92+boost*1.15)*sparkle*(morph>0.5?0.75:1)*(1-0.22*focusE)
+    var size=p.sz*persp*(0.92+boost*1.15)*sparkle*(p.hasMorph?(1+morph*0.55):1)*(1-0.22*focusE)
       *(1+0.18*WEATHER.clear)*(0.62+0.62*depth);
     ctx.globalAlpha=Math.min(0.98,(0.05+depth*depth*depth*0.95)*(0.82+boost*0.85)
-      *(1+0.3*WEATHER.clear)*breathLight)*nebDim*(1-0.34*WEATHER.fog);
+      *(1+0.3*WEATHER.clear)*breathLight)*nebDim*(1-0.34*WEATHER.fog)
+      *(p.hasMorph?(1+morph*0.25):(1-0.55*morph));
     /* colour flows through the nebula with the voice */
     var flowBucket=p.bucket+Math.round(S.levelSm*5+Math.sin(t*0.6-p.rr*4.2+p.ph)*1.6);
     flowBucket=Math.max(0,Math.min(31,flowBucket));
