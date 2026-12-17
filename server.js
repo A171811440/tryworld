@@ -1109,24 +1109,47 @@ const server = http.createServer(async (req, res) => {
       if (presence.size > 5000 && !presence.has(String(args.id || "").slice(0, 64)))
         return sendJson(res, 429, { error: "too many requests" });
       const id = String(args.id || "").slice(0, 64) || "anon-" + Math.random();
-      const region = String(args.region || "当前区域").slice(0, 32);
+      const city = String(args.city || args.region || "当前区域").slice(0, 32);
+      const district = String(args.district || "").slice(0, 16);
+      const country = String(args.country || "").slice(0, 32);
+      const name = String(args.name || "").replace(/[<>]/g, "").slice(0, 12);
       const now = Date.now();
       const prev = presence.get(id);
       const knockSeq = Math.max(0, Math.min(1e6, Number(args.knockSeq) || 0));
-      /* a new knockSeq = this visitor knocked: deliver to same-region others */
-      if (prev && knockSeq > (prev.knockSeq || 0)) {
-        for (const [k, v] of presence)
-          if (k !== id && v.region === region) v.pendingKnocks = (v.pendingKnocks || 0) + 1;
+      const knockTarget = String(args.knockTarget || "").slice(0, 64);
+      /* targeted knock, anti-spam: same sender at most one delivered knock / 60s */
+      if (prev && knockSeq > (prev.knockSeq || 0) && knockTarget && knockTarget !== id) {
+        const target = presence.get(knockTarget);
+        const lastKnockAt = (prev.knockTimes || {})[knockTarget] || 0;
+        if (target && now - lastKnockAt > 60000) {
+          target.pendingKnocks = target.pendingKnocks || [];
+          if (target.pendingKnocks.length < 5)
+            target.pendingKnocks.push({ fromId: id, fromName: name || (district ? district + "的一颗星" : city + "的一颗星") });
+          prev.knockTimes = prev.knockTimes || {};
+          prev.knockTimes[knockTarget] = now;
+        }
       }
-      const myKnocks = prev ? (prev.pendingKnocks || 0) : 0;
-      presence.set(id, { region, lastSeen: now, knockSeq, pendingKnocks: 0 });
+      const myKnocks = prev ? (prev.pendingKnocks || []) : [];
+      presence.set(id, { region: city, city, district, country, name, lastSeen: now,
+        knockSeq, pendingKnocks: [], knockTimes: prev ? (prev.knockTimes || {}) : {} });
       for (const [k, v] of presence) if (now - v.lastSeen > 45000) presence.delete(k);
+      /* peers: same district first, then city, country, global (cold-start widening) */
+      const peers = [];
+      for (const [k, v] of presence) {
+        if (k === id) continue;
+        const scope = district && v.district === district && v.city === city ? "district"
+          : v.city === city ? "city" : country && v.country === country ? "country" : "global";
+        peers.push({ id: k, name: v.name || "", city: v.city, district: v.district || "", scope,
+          rank: { district: 0, city: 1, country: 2, global: 3 }[scope] });
+      }
+      peers.sort((a, b) => a.rank - b.rank);
       let regionCount = 0;
-      for (const v of presence.values()) if (v.region === region) regionCount++;
+      for (const v of presence.values()) if (v.city === city) regionCount++;
       return sendJson(res, 200, {
         global: Math.max(1, presence.size),
         regionCount: Math.max(1, regionCount),
-        region,
+        region: city,
+        peers: peers.slice(0, 7).map(({ rank, ...rest }) => rest),
         knocks: myKnocks,
       });
     }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>试世界 · 我的版本</title>
+<title>星语</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet">
@@ -296,7 +296,20 @@ var CITIES=[
 ["悉尼","Australia",-33.87,151.21,"Australia/Sydney","en-AU"],["奥克兰","New Zealand",-36.85,174.76,"Pacific/Auckland","en-NZ"],
 ["开罗","Egypt",30.04,31.24,"Africa/Cairo","ar-EG"],["约翰内斯堡","South Africa",-26.20,28.05,"Africa/Johannesburg","en-ZA"]
 ];
-var LOC={city:"北京",country:"China",lat:39.90,lon:116.40,tz:"Asia/Shanghai",lang:"zh-CN",locked:false,enteredAt:0};
+var LOC={city:"北京",district:"",country:"China",lat:39.90,lon:116.40,tz:"Asia/Shanghai",lang:"zh-CN",locked:false,enteredAt:0};
+var DISTRICTS={"北京":[["朝阳",39.92,116.49],["海淀",39.96,116.30],["东城",39.93,116.42],["西城",39.91,116.37],["丰台",39.86,116.29],["石景山",39.91,116.22],["通州",39.91,116.66],["昌平",40.22,116.23],["大兴",39.73,116.34],["顺义",40.13,116.65],["房山",39.75,116.14],["门头沟",39.94,116.10],["怀柔",40.32,116.63],["平谷",40.14,117.12],["密云",40.38,116.84],["延庆",40.46,115.97]],
+"上海":[["浦东",31.22,121.54],["黄浦",31.23,121.49],["徐汇",31.19,121.44],["长宁",31.22,121.42],["静安",31.23,121.45],["普陀",31.25,121.40],["虹口",31.27,121.51],["杨浦",31.27,121.53],["闵行",31.11,121.38],["宝山",31.40,121.49],["嘉定",31.38,121.26],["松江",31.03,121.23]]};
+function nearestDistrict(city,lat,lon){
+  var list=DISTRICTS[city]; if(!list) return "";
+  var best="",bestD=1e18;
+  for(var i=0;i<list.length;i++){
+    var dLat=(list[i][1]-lat)*111, dLon=(list[i][2]-lon)*111*Math.cos(lat*Math.PI/180);
+    var d=dLat*dLat+dLon*dLon;
+    if(d<bestD){bestD=d;best=list[i][0];}
+  }
+  return bestD<900?best:""; /* within ~30km */
+}
+function locLabel(){ return LOC.city+(LOC.district?"·"+LOC.district:""); }
 function fmtCoords(lat,lon){
   return Math.abs(lat).toFixed(2)+"°"+(lat>=0?"N":"S")+"  "+Math.abs(lon).toFixed(2)+"°"+(lon>=0?"E":"W");
 }
@@ -304,7 +317,8 @@ function applyCity(c, exactLat, exactLon){
   LOC.city=c[0]; LOC.country=c[1];
   LOC.lat=(exactLat!=null?exactLat:c[2]); LOC.lon=(exactLon!=null?exactLon:c[3]);
   LOC.tz=c[4]; LOC.lang=c[5]; LOC.locked=true;
-  document.getElementById("locCity").textContent=c[0]+" · "+c[1];
+  LOC.district=(exactLat!=null)?nearestDistrict(c[0],LOC.lat,LOC.lon):"";
+  document.getElementById("locCity").textContent=locLabel()+" · "+c[1];
   document.getElementById("locCoords").textContent=fmtCoords(LOC.lat,LOC.lon);
   if(recog) recog.lang=LOC.lang;
   pickVoice();
@@ -342,7 +356,7 @@ function requestLocation(done){
       applyCity(nearestCity(lat,lon), lat, lon);
       if(S.entered){
         morphToWord(LOC.city);
-        hint("信号锁定 · "+LOC.city+" · "+LOC.country);
+        hint("信号锁定 · "+locLabel()+" · "+LOC.country);
         ripples.push({x:CX,y:CY,t0:performance.now()});
       }
       finish(true);
@@ -371,7 +385,7 @@ function signalLabelUpdate(){
   var el=document.getElementById("signalText");
   if(el) el.textContent=n?("同城星 · 已进来 "+n+" 颗"):"同城星 · 还没人进来";
 }
-var presenceId="v"+Math.random().toString(36).slice(2,10), presenceOk=false, knockSeq=0;
+var presenceId="v"+Math.random().toString(36).slice(2,10), presenceOk=false, knockSeq=0, knockTarget="";
 function startSignalArrivals(){
   if(signalStarted) return;
   signalStarted=true;
@@ -380,21 +394,29 @@ function startSignalArrivals(){
 }
 function presenceBeat(){
   fetch("/api/presence",{method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({id:presenceId,region:LOC.city,knockSeq:knockSeq})})
+    body:JSON.stringify({id:presenceId,name:S.name||"",city:LOC.city,district:LOC.district,
+      country:LOC.country,knockSeq:knockSeq,knockTarget:knockTarget})})
   .then(function(r){ if(!r.ok) throw new Error("presence"); return r.json(); })
   .then(function(d){
     presenceOk=true;
-    var others=Math.max(0,(d.regionCount||1)-1);
-    var want=Math.min(signalStars.length,others);
-    var now=performance.now(), arrived=0;
+    var peers=(d.peers||[]).slice(0,signalStars.length);
+    var now=performance.now();
     signalStars.forEach(function(gs,i){
-      if(gs.arrived) arrived++;
-      else if(i<want){ gs.arriveAt=now+600+i*900; }
+      var peer=peers[i];
+      if(peer){
+        gs.peerId=peer.id; gs.peerName=peer.name||""; gs.peerCity=peer.city||"";
+        gs.peerDistrict=peer.district||""; gs.peerScope=peer.scope||"";
+        if(!gs.arrived&&!gs.arriveAt) gs.arriveAt=now+600+i*900;
+      } else { gs.peerId=""; }
     });
-    if(d.knocks&&d.knocks>0){
-      var pool=signalStars.filter(function(s){return s.arrived;});
-      if(pool.length){ knockStar(pool[(Math.random()*pool.length)|0],"reply");
-        vibrateLight([25,60,25]); knockToast("同城有人敲了敲你"); }
+    if(d.knocks&&d.knocks.length){
+      d.knocks.forEach(function(k){
+        var gs=signalStars.filter(function(s){return s.peerId===k.fromId;})[0]
+          ||signalStars.filter(function(s){return s.arrived;})[0];
+        if(gs){ knockStar(gs,"reply"); gs.labelUntil=now+6000; gs.labelText=k.fromName||"一颗星"; }
+        vibrateLight([25,60,25]);
+        knockToast((k.fromName?k.fromName:"同城的一颗星")+" 敲了敲你，点那颗亮着的星回敲");
+      });
     }
     var m=document.getElementById("signalMode"); if(m) m.textContent="同城信号 · 实时";
   })
@@ -429,8 +451,8 @@ function tapSignalStar(gs){
   knockStar(gs,"knock");
   vibrateLight(30);
   if(presenceOk){
-    knockSeq++;
-    knockToast("你敲了敲同城的一颗星");
+    knockSeq++; knockTarget=gs.peerId||"";
+    knockToast("你敲了敲"+(gs.peerName?gs.peerName:"同城的一颗星"));
     presenceBeat();
     return;
   }
@@ -462,17 +484,17 @@ function tickClocks(){
 }
 setInterval(tickClocks,1000); tickClocks();
 var GREETINGS={
-  zh:function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。我是试世界，一颗会听你说话的星球。在开始之前，告诉我你的名字，好吗？"; },
-  en:function(c){ return "Signal locked. Welcome to my world. I am Tryworld, a planet that listens. Before we begin, tell me your name."; },
-  ja:function(){ return "ようこそ、私の世界へ。私は試世界、あなたの声を聞く星です。まず、お名前を教えてください。"; },
-  ko:function(){ return "내 세계에 오신 것을 환영합니다. 저는 당신의 목소리를 듣는 행성, 시세계입니다. 먼저 이름을 알려주세요."; },
-  fr:function(){ return "Bienvenue dans mon monde. Je suis Tryworld, une planète qui écoute. D'abord, dis-moi ton nom."; },
-  de:function(){ return "Willkommen in meiner Welt. Ich bin Tryworld, ein Planet, der zuhört. Sag mir zuerst deinen Namen."; },
-  es:function(){ return "Bienvenido a mi mundo. Soy Tryworld, un planeta que escucha. Primero, dime tu nombre."; }
+  zh:function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。告诉我你的名字，好吗？"; },
+  en:function(c){ return "Signal locked, "+c+". Welcome to my world. Tell me your name."; },
+  ja:function(c){ return "信号をロックしました、"+c+"。私の世界へようこそ。お名前を教えてください。"; },
+  ko:function(c){ return "신호 고정, "+c+". 내 세계에 오신 것을 환영합니다. 이름을 알려주세요."; },
+  fr:function(c){ return "Signal verrouillé, "+c+". Bienvenue dans mon monde. Dis-moi ton nom."; },
+  de:function(c){ return "Signal gesperrt, "+c+". Willkommen in meiner Welt. Sag mir deinen Namen."; },
+  es:function(c){ return "Señal bloqueada, "+c+". Bienvenido a mi mundo. Dime tu nombre."; }
 };
 function welcomeText(){
   var g=GREETINGS[LOC.lang.slice(0,2)]||GREETINGS.en;
-  return g(LOC.city);
+  return g(locLabel());
 }
 
 
@@ -1039,7 +1061,7 @@ function replyFor(text, emotion){
   }
   var name = S.name ? S.name+"，" : "";
   if(/星座|天上|抬头|哪颗星|什么星/.test(text)) return skyDescription();
-  if(/你是谁|你叫什么/.test(text)) return "我是试世界。一颗会听你说话的星球，你说的话，会变成我身上的星。";
+  if(/你是谁|你叫什么/.test(text)) return "我是星语。你说的话，会变成我身上的星。";
   if(/晚安|睡了|拜拜|再见/.test(text)) return name+"晚安。你留下的星，我会替你看着。明天见。";
   if(/谢谢/.test(text)) return "不用谢。能被你说出来，这句话就已经有地方放了。";
   if(/你好|hi|hello/i.test(text)) return name+"你好。今天想把什么，留在这片星云里？";
@@ -1130,7 +1152,7 @@ function handleUtterance(text){
 
 /* ---------------- demo ---------------- */
 var demoScript=[
-  {who:"nebula", text:"信号锁定，北京。欢迎来到我的世界。我是试世界，一颗会听你说话的星球。"},
+  {who:"nebula", text:"信号锁定，北京。欢迎来到我的世界。告诉我你的名字，好吗？"},
   {who:"nebula", text:"在开始之前，告诉我你的名字，好吗？"},
   {who:"user",   text:"我叫小满。", name:"小满"},
   {who:"nebula", text:"小满。好，我记住这个名字了——它刚刚在星云里亮了一下。"},
@@ -1667,6 +1689,17 @@ function frame(now){
     ctx.globalAlpha=gDim;
     ctx.fillStyle=warmFlash&&flash>0.05?"#fff3e0":"#eaf6ff";
     ctx.beginPath(); ctx.arc(gx2,gy2,1.3+flash*1.6,0,Math.PI*2); ctx.fill();
+    /* who this star is: name after a knock, city when from farther away */
+    var lbl="";
+    if(gs.labelUntil&&now<gs.labelUntil) lbl=gs.labelText||"";
+    else if(gs.peerId&&(gs.peerScope==="country"||gs.peerScope==="global")) lbl=gs.peerCity||"";
+    else if(gs.peerId&&gs.peerName) lbl=gs.peerName;
+    if(lbl){
+      ctx.globalAlpha=0.85*gDim;
+      ctx.fillStyle="rgba(255,240,220,0.92)";
+      ctx.font="11px sans-serif"; ctx.textAlign="center";
+      ctx.fillText(lbl,gx2,gy2-gSize-8);
+    }
   }
   ctx.globalAlpha=1;
 
@@ -1688,7 +1721,7 @@ function frame(now){
   ctx.globalAlpha=1;
   ctx.font="300 11px 'Noto Sans SC',sans-serif";
   ctx.fillStyle="rgba(226,224,255,"+(0.72*mDim)+")";
-  ctx.fillText(LOC.city+" · "+LOC.country, mX+14, mY+4);
+  ctx.fillText(locLabel()+" · "+LOC.country, mX+14, mY+4);
 
   /* memory constellation */
   if(memoryStars.length>1){
