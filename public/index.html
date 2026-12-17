@@ -907,6 +907,7 @@ function knockStar(gs,kind){
   if(typeof ripples!=="undefined") ripples.push({x:gs.sx,y:gs.sy,t0:performance.now()});
 }
 function incomingKnock(gs,verb){
+  recordFriend(gs.name,gs.city);
   knockStar(gs,"reply");
   gs.knockUntil=performance.now()+8000;
   vibrateLight([25,60,25]);
@@ -982,10 +983,121 @@ function tapSignalStar(gs){
   gs.knockUntil=0;
   knockStar(gs,"knock");
   vibrateLight(30);
+  recordFriend(gs.name,gs.city);
   knockToast((knockingBack?"你敲回了":"你敲了敲")+peerLabel(gs));
   knockSeq++; knockTarget=gs.peerId;
   presenceBeat();
 }
+
+/* profile: name/birthday/voiceprint/friends/wishes, localStorage only,
+   asked naturally in conversation, declining fine, nothing collected */
+var PROFILE_KEY="xingyu-profile-v1";
+var PROFILE={name:"",birthday:"",birthdayDeclined:false,voiceprint:null,friends:[],wishes:[],visits:0};
+try{ var rp=window.localStorage.getItem(PROFILE_KEY);
+  if(rp){ var pp=JSON.parse(rp); if(pp&&typeof pp==="object") PROFILE=Object.assign(PROFILE,pp); }
+}catch(e){}
+function saveProfile(){ try{ window.localStorage.setItem(PROFILE_KEY,JSON.stringify(PROFILE)); }catch(e){} }
+var ZODIAC=[[1,20,"水瓶座"],[2,19,"双鱼座"],[3,21,"白羊座"],[4,20,"金牛座"],[5,21,"双子座"],[6,22,"巨蟹座"],[7,23,"狮子座"],[8,23,"处女座"],[9,23,"天秤座"],[10,24,"天蝎座"],[11,22,"射手座"],[12,22,"摩羯座"]];
+function zodiacOf(m,d){ var z="摩羯座";
+  ZODIAC.forEach(function(r){ if(m>r[0]||(m===r[0]&&d>=r[1])) z=r[2]; }); return z; }
+function cnNum(t){ var map={"一":1,"二":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10};
+  if(/^\d+$/.test(t)) return parseInt(t,10);
+  if(t==="十") return 10;
+  if(t.indexOf("十")===0) return 10+(map[t[1]]||0);
+  if(t.length===2&&t[1]==="十") return (map[t[0]]||0)*10;
+  if(t.length===3&&t[1]==="十") return (map[t[0]]||0)*10+(map[t[2]]||0);
+  return map[t]||0; }
+function parseBirthday(text){
+  var m=text.match(/(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*月\s*(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[日号]?/);
+  if(!m) m=text.match(/(\d{1,2})[\/.\-](\d{1,2})/);
+  if(!m) return "";
+  var mo=cnNum(m[1]),da=cnNum(m[2]);
+  return (mo>=1&&mo<=12&&da>=1&&da<=31)?mo+"-"+da:""; }
+function isBirthdayToday(){ if(!PROFILE.birthday) return false;
+  var n=new Date(),b=PROFILE.birthday.split("-");
+  return n.getMonth()+1===+b[0]&&n.getDate()===+b[1]; }
+function recordFriend(name,city){ if(!name) return;
+  var f=PROFILE.friends.filter(function(x){return x.name===name;})[0];
+  if(f){ f.city=city||f.city; f.at=Date.now(); }
+  else PROFILE.friends.push({name:name,city:city||"",at:Date.now()});
+  PROFILE.friends=PROFILE.friends.slice(-24); saveProfile(); }
+var vpAcc={n:0,centroid:0,bass:0,mid:0,high:0};
+function sampleVoiceprint(){ if(S.level>0.12&&S.listening){
+  vpAcc.n++; vpAcc.centroid+=S.centroid; vpAcc.bass+=S.bass;
+  vpAcc.mid+=S.mid; vpAcc.high+=S.high; } }
+function finalizeVoiceprint(){ if(vpAcc.n<8) return null;
+  var vp=[vpAcc.centroid/vpAcc.n,vpAcc.bass/vpAcc.n,vpAcc.mid/vpAcc.n,vpAcc.high/vpAcc.n];
+  vpAcc={n:0,centroid:0,bass:0,mid:0,high:0};
+  var rec=false;
+  if(PROFILE.voiceprint&&PROFILE.voiceprint.length===4){
+    var dist=0; for(var i=0;i<4;i++) dist+=Math.abs(vp[i]-PROFILE.voiceprint[i]);
+    rec=dist<0.55;
+    PROFILE.voiceprint=PROFILE.voiceprint.map(function(v,i){return v*0.7+vp[i]*0.3;});
+  }else PROFILE.voiceprint=vp;
+  saveProfile(); return rec; }
+function drawProfileSky(t,cx,cy,scale,focusE){
+  var dim=(1-0.5*focusE);
+  if(PROFILE.birthday){
+    var b=PROFILE.birthday.split("-"),doy=(+b[0]-1)*30.4+(+b[1]);
+    var ang=doy/365*Math.PI*2-1.2;
+    var bx=cx+Math.cos(ang)*scale*1.02,by=cy+Math.sin(ang)*scale*0.74;
+    var today=isBirthdayToday();
+    var bs=(today?13:9)*(today?1+0.35*Math.sin(t*3):1+0.12*Math.sin(t*1.6));
+    ctx.globalAlpha=0.95*dim;
+    ctx.drawImage(sprites[27],bx-bs,by-bs,bs*2,bs*2);
+    ctx.fillStyle="#fff6e2"; ctx.beginPath();
+    ctx.arc(bx,by,today?3:2.2,0,Math.PI*2); ctx.fill();
+    ctx.globalCompositeOperation="source-over"; ctx.globalAlpha=0.92*dim;
+    ctx.font="500 12px 'Noto Sans SC',sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.lineJoin="round"; ctx.lineWidth=4; ctx.strokeStyle="rgba(2,3,12,0.84)";
+    var bl="生日星 · "+zodiacOf(+b[0],+b[1])+(today?" · 生日快乐":"");
+    ctx.strokeText(bl,bx,by+22); ctx.fillStyle="#ffe9c4"; ctx.fillText(bl,bx,by+22);
+    ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+    ctx.globalCompositeOperation="lighter";
+  }
+  if(PROFILE.friends.length){
+    var pts=PROFILE.friends.map(function(f,i){
+      var a=i*2.39996+2.6,r=scale*(1.08+0.1*((i*0.618)%1));
+      return [cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.72,f]; });
+    ctx.strokeStyle="rgba(255,214,170,"+(0.20*dim)+")"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    pts.forEach(function(pt){ ctx.lineTo(pt[0],pt[1]); }); ctx.stroke();
+    pts.forEach(function(pt){
+      ctx.globalAlpha=0.85*dim;
+      ctx.drawImage(sprites[26],pt[0]-7,pt[1]-7,14,14);
+      ctx.fillStyle="#fff3e0"; ctx.beginPath();
+      ctx.arc(pt[0],pt[1],1.6,0,Math.PI*2); ctx.fill();
+      ctx.globalCompositeOperation="source-over"; ctx.globalAlpha=0.8*dim;
+      ctx.font="400 11px 'Noto Sans SC',sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.lineJoin="round"; ctx.lineWidth=3.5; ctx.strokeStyle="rgba(2,3,12,0.8)";
+      ctx.strokeText(pt[2].name,pt[0],pt[1]+16);
+      ctx.fillStyle="rgba(255,233,196,0.92)"; ctx.fillText(pt[2].name,pt[0],pt[1]+16);
+      ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+      ctx.globalCompositeOperation="lighter";
+    });
+  }
+  ctx.globalAlpha=1;
+}
+/* real space weather: NOAA Kp, silent on failure; Kp>=5 storm, >=4 aurora */
+var kpAnnounced=false;
+function applyKp(){ if(WEATHER.sim||typeof WEATHER.kp!=="number") return;
+  if(WEATHER.kp>=5){ WEATHER.auroraT=Math.max(WEATHER.auroraT,1);
+    WEATHER.stormT=1; document.body.classList.add("storm");
+    if(S.entered&&!kpAnnounced){ kpAnnounced=true;
+      announceGalactic("太阳风暴来了，信号有点晃，我还在。"); }
+  }else if(WEATHER.kp>=4){ WEATHER.auroraT=Math.max(WEATHER.auroraT,0.65); } }
+function fetchKp(){
+  fetch("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json")
+  .then(function(r){ if(!r.ok) throw new Error("kp"); return r.json(); })
+  .then(function(list){ if(!Array.isArray(list)||!list.length) return;
+    var last=list[list.length-1];
+    var kp=typeof last.Kp==="number"?last.Kp:parseFloat(last[1]);
+    if(isFinite(kp)){ WEATHER.kp=kp; applyKp(); } })
+  .catch(function(){}); }
+fetchKp(); setInterval(fetchKp,1800000); setInterval(applyKp,300000);
+
 /* local time + time together, bottom right */
 function tickClocks(){
   if(LOC.enteredAt){
@@ -1000,7 +1112,7 @@ setInterval(tickClocks,1000); tickClocks();
    (only when it actually arrived), then asking the visitor's name stays,
    as its own sentence, so the flow still works. */
 var GREETINGS={
-  zh:[function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。"; },"在开始之前，告诉我你的名字，好吗？"],
+  zh:[function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。"; },"在开始之前，告诉我你的名字，好吗？名字只存在你这台设备里，我不收集。"],
   en:[function(c){ return "Signal locked, "+c+". Welcome to my world."; },"Before we begin, tell me your name."],
   ja:[function(){ return "ようこそ、私の世界へ。"; },"まず、お名前を教えてください。"],
   ko:[function(){ return "내 세계에 오신 것을 환영합니다."; },"먼저 이름을 알려주세요."],
@@ -1637,13 +1749,13 @@ function drawMeteors(now,dt){
     if(age>=1){ meteors.splice(mi,1); continue; }
     var hx=m.x+m.vx*(now-m.born)/1000, hy=m.y+m.vy*(now-m.born)/1000;
     var fade=Math.sin(Math.min(1,age)*Math.PI);
-    var tailLen=(130+90*fade)*(m.shower?1.25:1);
+    var tailLen=(130+90*fade)*(m.shower?1.25:1)*(m.wish?1.7:1);
     var sp2=Math.hypot(m.vx,m.vy), ux=m.vx/sp2, uy=m.vy/sp2;
     var tg=ctx.createLinearGradient(hx,hy,hx-ux*tailLen,hy-uy*tailLen);
     tg.addColorStop(0,"rgba(255,250,238,"+(0.85*fade)+")");
     tg.addColorStop(0.25,"rgba(205,225,255,"+(0.4*fade)+")");
     tg.addColorStop(1,"rgba(180,205,255,0)");
-    ctx.strokeStyle=tg; ctx.lineWidth=1.8; ctx.lineCap="round";
+    ctx.strokeStyle=tg; ctx.lineWidth=m.wish?2.6:1.8; ctx.lineCap="round";
     ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(hx-ux*tailLen,hy-uy*tailLen); ctx.stroke();
     ctx.globalAlpha=0.75*fade;
     ctx.drawImage(sprites[18],hx-11,hy-11,22,22);
@@ -1905,6 +2017,7 @@ function readMic(){
   var num=0, den=0;
   for(var k2=2;k2<300;k2++){ num+=k2*freqData[k2]; den+=freqData[k2]; }
   if(den>0) S.centroid = Math.min(1,(num/den)/160);
+  sampleVoiceprint();
   return true;
 }
 
@@ -2264,6 +2377,7 @@ function extractName(text){
 }
 function handleUtterance(text){
   S.turn++;
+  var vpRecognized=finalizeVoiceprint();
   showCaption(text,"user");
   addSentenceStars(text,"user",true);
   var shape = detectShape(text);
@@ -2280,11 +2394,17 @@ function handleUtterance(text){
   if(S.stage==="askName"){
     var nm = extractName(text);
     if(nm){
-      S.name = nm; S.stage="chat";
+      S.name=nm; PROFILE.name=nm; saveProfile();
       morphToWord(nm); presenceBeat();
-      deliver(LOC.lang.indexOf("zh")===0
-        ? nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+nm+"，今天想和我说什么？"
-        : nm+". I remember your name now — it just lit up in the nebula. "+nm+", what would you like to tell me today?");
+      if(!PROFILE.birthday&&!PROFILE.birthdayDeclined&&LOC.lang.indexOf("zh")===0){
+        S.stage="askBirthday";
+        deliver(nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+
+          "再问一句，你的生日是哪天？到那天，我给你亮一颗生日星。"+
+          "放心，我不收集这些，名字和生日都只存在你这台设备里。不想说也没关系，说跳过就好。");
+      }else{ S.stage="chat";
+        deliver(LOC.lang.indexOf("zh")===0
+          ? nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+nm+"，今天想和我说什么？"
+          : nm+". I remember your name now — it just lit up in the nebula. "+nm+", what would you like to tell me today?"); }
     }else{
       deliver(LOC.lang.indexOf("zh")===0
         ? "没听清你的名字。再告诉我一次，好吗？就说，我叫什么。"
@@ -2292,6 +2412,28 @@ function handleUtterance(text){
     }
     return;
   }
+  if(S.stage==="askBirthday"){
+    S.stage="chat";
+    if(/跳过|不想|不说|算了|保密|不告诉/.test(text)){
+      PROFILE.birthdayDeclined=true; saveProfile();
+      deliver("好，不问了。"+(S.name?S.name+"，":"")+"今天想和我说什么？");
+    }else{ var bd=parseBirthday(text);
+      if(bd){ PROFILE.birthday=bd; saveProfile();
+        var bp=bd.split("-"); morphToWord(zodiacOf(+bp[0],+bp[1]));
+        deliver(bp[0]+"月"+bp[1]+"日，"+zodiacOf(+bp[0],+bp[1])+
+          "。记下了——你的生日星已经挂在星云边上了，到那天它会亮得最明显。"+
+          (isBirthdayToday()?"而且，今天就是你的生日，生日快乐。":"")+"今天想和我说什么？");
+      }else{ PROFILE.birthdayDeclined=true; saveProfile();
+        deliver("没听清是哪天，那就先不记了，以后想起来再告诉我。今天想和我说什么？"); } }
+    return; }
+  if(/许愿|许个愿|愿望/.test(text)){
+    PROFILE.wishes=(PROFILE.wishes||[]).concat([{text:text,at:Date.now()}]).slice(-30);
+    saveProfile();
+    for(var wi=0;wi<3;wi++) setTimeout(function(){
+      spawnMeteor(performance.now(),false);
+      if(meteors.length) meteors[meteors.length-1].wish=true; },wi*450);
+    deliver("愿望收下了，看，流星替你带走了。说出来的愿望，会留在这片星云里。");
+    return; }
   /* constellation / weather questions are answered from real local data;
      everything else goes to the LLM backend, rule replies as fallback */
   if(/星座|天上|抬头|哪颗星|什么星|天气|下雨|下雪|几度|温度|冷不冷|热不热/.test(text)){
@@ -2327,13 +2469,24 @@ function enter(){
 document.getElementById("enterMic").addEventListener("click", function(){
   enter();
   var proceed=function(){
-    S.stage="askName";
+    PROFILE.visits=(PROFILE.visits||0)+1; saveProfile();
+    if(PROFILE.name){ S.name=PROFILE.name;
+      S.stage=(!PROFILE.birthday&&!PROFILE.birthdayDeclined)?"askBirthday":"chat";
+    }else S.stage="askName";
     /* lock the signal first (briefly), so the welcome can name your city */
     requestLocation(function(){
       if(!S.entered) return;
       var sayWelcome=function(){
         if(!S.entered) return;
-        speak(welcomeText(), function(){
+        var wtext=welcomeText();
+        if(PROFILE.name&&LOC.lang.indexOf("zh")===0){
+          wtext="信号锁定，"+placeLabel()+"。欢迎来到我的世界。"+
+            PROFILE.name+"，你回来了，你的星都还在。"+
+            (isBirthdayToday()?"今天是你的生日，生日快乐，你的生日星亮着呢。":"")+
+            (S.stage==="askBirthday"
+              ?"对了，你的生日是哪天？到那天我给你亮一颗生日星。放心，我不收集，只存在你这台设备里，不想说就说跳过。"
+              :"今天想和我说什么？"); }
+        speak(wtext, function(){
           if(S.entered) startListening();
         });
       };
@@ -3041,6 +3194,8 @@ function frame(now){
     }
   }
   ctx.globalAlpha=1;
+
+  drawProfileSky(t,cx,cy,scale,focusE);
 
   /* tonight's real moon, hanging beside the nebula */
   drawMoon(t,focusE,nf);
