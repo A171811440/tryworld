@@ -1111,7 +1111,15 @@ const server = http.createServer(async (req, res) => {
       const id = String(args.id || "").slice(0, 64) || "anon-" + Math.random();
       const region = String(args.region || "当前区域").slice(0, 32);
       const now = Date.now();
-      presence.set(id, { region, lastSeen: now });
+      const prev = presence.get(id);
+      const knockSeq = Math.max(0, Math.min(1e6, Number(args.knockSeq) || 0));
+      /* a new knockSeq = this visitor knocked: deliver to same-region others */
+      if (prev && knockSeq > (prev.knockSeq || 0)) {
+        for (const [k, v] of presence)
+          if (k !== id && v.region === region) v.pendingKnocks = (v.pendingKnocks || 0) + 1;
+      }
+      const myKnocks = prev ? (prev.pendingKnocks || 0) : 0;
+      presence.set(id, { region, lastSeen: now, knockSeq, pendingKnocks: 0 });
       for (const [k, v] of presence) if (now - v.lastSeen > 45000) presence.delete(k);
       let regionCount = 0;
       for (const v of presence.values()) if (v.region === region) regionCount++;
@@ -1119,6 +1127,7 @@ const server = http.createServer(async (req, res) => {
         global: Math.max(1, presence.size),
         regionCount: Math.max(1, regionCount),
         region,
+        knocks: myKnocks,
       });
     }
     if (u.pathname === "/api/emotion" && req.method === "POST") {

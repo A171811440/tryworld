@@ -1,1619 +1,1767 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
-<title>试世界</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>试世界 · 我的版本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overscroll-behavior:none;background:#060818}
-body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;color:#eef1ff}
-button{font:inherit;background:none;border:0;color:inherit;cursor:pointer;padding:0}
-button:disabled{opacity:.6;cursor:default}
-main{position:relative;height:100dvh;width:100%;overflow:hidden;background:#05071a}
-#scene{position:absolute;inset:0;touch-action:manipulation}
-#tint{pointer-events:none;position:absolute;inset:0;transition:background 2.2s}
-.serif{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",Georgia,serif}
-.particle-text{background-image:radial-gradient(circle at 18% 30%,rgba(255,255,255,.95) 0 1.5px,transparent 2.5px),radial-gradient(circle at 72% 62%,rgba(190,230,255,.9) 0 1.5px,transparent 2.5px),radial-gradient(circle at 45% 82%,rgba(255,255,255,.85) 0 1.2px,transparent 2.2px),linear-gradient(100deg,#bfe9ff 0%,#eef6ff 34%,#c9b8ff 62%,#8fd8ff 100%);background-size:90px 70px,110px 84px,76px 64px,100% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
-@keyframes pulse-dot{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(120,255,190,.55)}50%{opacity:.65;box-shadow:0 0 0 6px rgba(120,255,190,0)}}
-.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#67e8f9;animation:pulse-dot 2.2s ease-in-out infinite;flex-shrink:0}
-@keyframes fade-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.fade-in{animation:fade-in .7s ease both}
-@keyframes enter-rise{from{opacity:0;transform:translateY(18px);filter:blur(6px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
-.enter-rise{animation:enter-rise 1.6s cubic-bezier(.22,1,.36,1) both}
-@media(prefers-reduced-motion:reduce){.live-dot,.fade-in,.enter-rise{animation:none}}
-header{position:absolute;top:0;left:0;right:0;padding:0 20px;padding-top:env(safe-area-inset-top)}
-.header-row{display:flex;align-items:flex-start;justify-content:space-between;padding-top:20px}
-.logo-wrap{display:flex;align-items:center;gap:12px}
-.logo-wrap svg{display:none}
-.logo{font-size:24px;font-weight:600;letter-spacing:.3em;margin:0}
-.logo-sub{margin:2px 0 0;font-size:9px;letter-spacing:.32em;color:rgba(205,214,255,.72)}
-nav.desk{display:none}
-nav.mob{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:24px;font-size:13px;letter-spacing:.2em}
-nav button{padding-bottom:4px;border-bottom:1px solid transparent;color:rgba(255,255,255,.7);transition:color .2s}
-nav button:hover{color:#fff}
-nav button.cur{border-bottom-color:rgba(255,255,255,.9);color:#fff}
-#enterTop{margin-top:4px;flex-shrink:0;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 16px;font-size:13px;letter-spacing:.18em;color:#fff;transition:background .2s,border-color .2s}
-#enterTop:hover{border-color:#fff;background:rgba(255,255,255,.1)}
-.vertical{writing-mode:vertical-rl;letter-spacing:.45em;pointer-events:none;position:absolute;left:28px;top:50%;transform:translateY(-50%);font-size:10px;color:rgba(255,255,255,.45);display:none;margin:0}
-#coords{pointer-events:none;position:absolute;bottom:176px;left:96px;font-size:13px;line-height:1.6;letter-spacing:.18em;color:rgba(255,255,255,.75);display:none}
-#coords p{margin:0}
-#coords .bj{margin-top:8px;border-top:1px solid rgba(255,255,255,.25);padding-top:8px;font-size:11px;letter-spacing:.35em;color:rgba(255,255,255,.55)}
-#signal{pointer-events:none;position:absolute;bottom:176px;right:40px;width:240px;font-size:13px;display:none}
-#signal .sig-head{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.4em;color:rgba(255,255,255,.55);margin:0}
-#signal dl{margin:12px 0 0}
-#signal .row{display:flex;align-items:baseline;justify-content:space-between;letter-spacing:.14em;margin-bottom:10px}
-#signal .row.bordered{border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:8px}
-#signal dt{color:rgba(255,255,255,.6)}
-#signal dd{margin:0}
-#signal .voice-cell{display:flex;align-items:center;gap:8px}
-.voice-bar{height:4px;width:64px;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.15);display:inline-block}
-.voice-bar span{display:block;height:100%;border-radius:4px;background:#67e8f9;transition:width .5s}
-#centre{pointer-events:none;position:absolute;left:0;right:0;top:20%;display:flex;flex-direction:column;align-items:center;padding:0 16px;text-align:center}
-.status-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;font-size:11px;letter-spacing:.35em;color:rgba(255,255,255,.7);margin:0}
-.ready-pill{display:flex;align-items:center;gap:8px;border:1px solid rgba(165,243,252,.4);border-radius:999px;padding:4px 12px;color:#cffafe}
-.hide-sm{display:none}
-h1{margin:20px 0 0;font-weight:600;line-height:1.12;letter-spacing:.08em;transition:filter 2.2s}
-h1 .l1{display:block;font-size:clamp(3.4rem,12.5vw,9.5rem)}
-h1 .l2{display:block;font-size:clamp(3rem,11vw,8.5rem)}
-h1 .china{letter-spacing:normal}
-#preHint{margin:24px 0 0;max-width:448px;font-size:14px;line-height:1.7;letter-spacing:.14em;color:rgba(255,255,255,.8);text-shadow:0 1px 12px rgba(3,5,20,.95)}
-#statusLabel{margin:24px 0 0;font-size:11px;letter-spacing:.4em;transition:color 2.2s}
-#morphLabel{margin:8px 0 0;font-size:11px;letter-spacing:.35em;color:rgba(255,255,255,.6)}
-#heard{margin:8px 0 0;max-width:576px;font-size:14px;letter-spacing:.1em;color:rgba(255,255,255,.65)}
-#voiceHint{margin:8px 0 0;max-width:448px;font-size:12px;line-height:1.7;letter-spacing:.08em;color:rgba(253,230,138,.85)}
-#subtitle{margin:12px 0 0;max-width:576px;font-size:16px;line-height:1.7;color:rgba(255,255,255,.9)}
-.char{display:inline-block;transition:opacity .35s,transform .35s,filter .35s}
-.char.launched{opacity:0;transform:translateY(-10px) scale(.4) rotate(40deg);filter:blur(2px) brightness(2)}
-.flying-star{position:fixed;z-index:60;pointer-events:none;color:#ffe9a8;text-shadow:0 0 6px #ffd76a,0 0 16px rgba(140,200,255,.9);line-height:1;will-change:transform,opacity}
-video#cam{position:absolute;right:20px;top:112px;width:80px;height:80px;border-radius:50%;border:1px solid rgba(255,255,255,.25);object-fit:cover;opacity:.8;display:none}
-.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 20px}
-#navOverlay{align-items:flex-end;background:rgba(0,0,0,.35);backdrop-filter:blur(2px);padding-bottom:160px}
-.card{width:100%;max-width:448px;border-radius:24px;border:1px solid rgba(255,255,255,.15);background:rgba(10,14,44,.7);padding:24px;box-shadow:0 25px 50px rgba(0,0,0,.5);backdrop-filter:blur(12px)}
-.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.card h2{margin:0}
-.close-x{display:flex;height:32px;width:32px;flex-shrink:0;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.75)}
-.close-x:hover{background:rgba(255,255,255,.1)}
-#navTitle{font-size:18px;font-weight:600;letter-spacing:.2em}
-#navBody{margin:12px 0 0;font-size:14px;line-height:1.7;color:rgba(205,214,255,.72)}
-#gate{background:rgba(4,6,26,.55);backdrop-filter:blur(2px);transition:opacity 1s,transform 1s}
-#gate.transitioning{pointer-events:none;transform:scale(1.1);background:transparent;backdrop-filter:none;opacity:0}
-#gate .card{text-align:center}
-#gate .close-row{display:flex;justify-content:flex-end}
-.gate-eyebrow{font-size:10px;letter-spacing:.4em;color:rgba(205,214,255,.72);margin:0}
-.gate-title{margin-top:12px;font-size:30px;font-weight:600;letter-spacing:.14em}
-.gate-lines{margin-top:12px;text-align:left;font-size:14px;line-height:1.7;color:rgba(205,214,255,.72)}
-.gate-lines p{margin:6px 0}
-.btn-primary{margin-top:20px;width:100%;border-radius:999px;background:#fff;padding:12px 24px;font-size:14px;font-weight:600;letter-spacing:.12em;color:#0a0e2c}
-.btn-primary:hover{background:rgba(255,255,255,.9)}
-.btn-cam{margin-top:12px;width:100%;border-radius:999px;border:1px solid rgba(255,255,255,.2);padding:10px 24px;font-size:12px;letter-spacing:.12em;color:rgba(205,214,255,.72)}
-.btn-cam:hover{border-color:rgba(255,255,255,.4)}
-.btn-cam.on{border-color:rgba(110,231,183,.6);color:#a7f3d0}
-.gate-warn{margin:12px 0 0;font-size:12px;line-height:1.7;color:rgba(253,230,138,.8)}
-.denied-title{font-size:18px;font-weight:600;letter-spacing:.12em}
-.denied-body{margin:12px 0 0;font-size:14px;line-height:1.7;color:rgba(205,214,255,.72)}
-footer{position:absolute;left:0;right:0;bottom:0;padding:0 20px;padding-bottom:env(safe-area-inset-bottom)}
-.foot-head{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:4px;font-size:10px;letter-spacing:.35em;color:rgba(255,255,255,.5)}
-#footEmotion{white-space:nowrap;transition:color 2.2s}
-canvas#strip{height:64px;width:100%;display:block}
-.foot-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;border-top:1px solid rgba(255,255,255,.1);padding:12px 0 16px;font-size:11px;letter-spacing:.22em;color:rgba(255,255,255,.55)}
-.foot-row p{margin:0}
-.foot-right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;justify-content:flex-end}
-.time-cell{display:flex;align-items:baseline;gap:8px}
-.time-val{font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:.18em;color:rgba(255,255,255,.85)}
-.hide-lg,.hide-xl{display:none}
-@media(min-width:640px){
- header{padding-left:40px;padding-right:40px}
- .logo-wrap svg{display:block}
- .logo{font-size:28px}
- #enterTop{padding:8px 20px;font-size:14px}
- #centre{top:19%}
- .status-line{font-size:12px}
- .hide-sm{display:inline}
- #subtitle{font-size:18px}
- video#cam{right:40px;width:96px;height:96px}
- #navOverlay{align-items:center;padding-bottom:0}
- footer{padding-left:40px;padding-right:40px}
- canvas#strip{height:80px}
-}
-@media(min-width:768px){
- nav.desk{margin-top:8px;display:flex;align-items:center;gap:36px;font-size:15px;letter-spacing:.2em}
- nav.desk button{padding-bottom:6px}
- nav.mob{display:none}
-}
-@media(min-width:1024px){
- nav.desk{gap:48px}
- .vertical{display:block}
- #coords{display:block}
- #signal{display:block}
- .hide-lg{display:inline}
-}
-@media(min-width:1280px){.hide-xl{display:inline}}
+  :root{
+    --ink:#f2f0ff; --muted:rgba(226,224,255,.62); --faint:rgba(226,224,255,.38);
+    --line:rgba(226,224,255,.16); --glass:rgba(10,12,28,.42);
+    --warm:#ffcf9e; --cool:#9fd8ff;
+    --bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; overflow:hidden; background:#03040a; color:var(--ink);
+    font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-weight:300;
+  }
+  #stage{position:fixed; inset:0; display:block; touch-action:none; cursor:grab}
+  #stage:active{cursor:grabbing}
+  .vignette{position:fixed; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse 90% 75% at 50% 46%, transparent 55%, rgba(0,0,5,.55) 100%);}
+  .grain{position:fixed; inset:0; pointer-events:none; opacity:.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");}
+
+  /* ---------- chrome ---------- */
+  .chrome{position:fixed; z-index:5; transition:opacity 1.2s ease}
+  .brand{top:calc(20px + env(safe-area-inset-top,0px)); left:24px; font-size:13px; letter-spacing:.42em; color:var(--ink)}
+  .brand small{display:block; margin-top:6px; font-size:10px; letter-spacing:.3em; color:var(--faint)}
+  .status{top:calc(20px + env(safe-area-inset-top,0px)); right:24px; display:flex; align-items:center; gap:9px;
+    font-size:11px; letter-spacing:.28em; color:var(--muted)}
+  .status .dot{width:7px;height:7px;border-radius:50%;background:var(--cool);
+    box-shadow:0 0 12px 2px rgba(159,216,255,.7); transition:background .8s, box-shadow .8s}
+  body[data-mode="listening"] .status .dot{background:var(--warm); box-shadow:0 0 14px 3px rgba(255,207,158,.75)}
+  body[data-mode="speaking"] .status .dot{background:#ffb7d5; box-shadow:0 0 14px 3px rgba(255,183,213,.7)}
+  body[data-mode="thinking"] .status .dot{background:#c9b8ff; box-shadow:0 0 14px 3px rgba(201,184,255,.8); animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.55)}}
+  .place{left:24px; bottom:calc(22px + var(--bottom)); font-size:10px; letter-spacing:.3em; color:var(--faint); line-height:2.05}
+  .place b{font-weight:400; color:var(--muted)}
+  .place .cityLine{font-size:11px; color:var(--ink); letter-spacing:.34em}
+  .place .cityLine .lockDot{display:inline-block; width:6px;height:6px;border-radius:50%; margin-right:9px;
+    background:var(--cool); box-shadow:0 0 10px 2px rgba(159,216,255,.65); vertical-align:1px;
+    animation:lockPulse 2.6s ease-in-out infinite}
+  @keyframes lockPulse{50%{opacity:.35; transform:scale(.8)}}
+  .place .signalLine{display:flex; align-items:center; gap:6px}
+  .place .signalLine i{width:4px;height:4px;border-radius:50%;background:#cfeaff;opacity:.25;
+    animation:signalTwinkle 2.8s ease-in-out infinite}
+  .place .signalLine i:nth-child(2){animation-delay:.7s}
+  .place .signalLine i:nth-child(3){animation-delay:1.4s}
+  @keyframes signalTwinkle{50%{opacity:1; box-shadow:0 0 8px 2px rgba(159,216,255,.8)}}
+  .times{right:24px; bottom:calc(80px + var(--bottom)); text-align:right;
+    font-size:10px; letter-spacing:.3em; color:var(--faint); line-height:2.05;
+    font-variant-numeric:tabular-nums; opacity:0; transition:opacity 1.2s ease}
+  body.entered .times{opacity:1}
+  .times b{font-weight:400; color:var(--muted)}
+
+  /* ---------- entry ---------- */
+  #entry{position:fixed; z-index:6; left:0; right:0; bottom:0;
+    background:linear-gradient(to top, rgba(2,3,10,.88) 0%, rgba(2,3,10,.62) 46%, rgba(2,3,10,0) 100%);
+    padding:0 24px calc(44px + var(--bottom));
+    display:flex; flex-direction:column; align-items:center; text-align:center;
+    transition:opacity 1.4s ease, transform 1.4s ease; pointer-events:none}
+  #entry > *{pointer-events:auto}
+  body.entered #entry{opacity:0; transform:translateY(26px); pointer-events:none}
+  body.entered #entry > *{pointer-events:none}
+  #entry h1{margin:0; font-family:"Noto Serif SC",serif; font-weight:300;
+    font-size:clamp(30px,5.4vw,54px); letter-spacing:.14em; line-height:1.35;
+    text-shadow:0 2px 40px rgba(0,0,0,.8)}
+  #entry p{margin:18px 0 0; max-width:520px; font-size:14px; line-height:2; letter-spacing:.12em; color:var(--muted)}
+  .ctaRow{display:flex; gap:14px; margin-top:34px; flex-wrap:wrap; justify-content:center}
+  .cta{appearance:none; cursor:pointer; font:inherit; letter-spacing:.3em; text-indent:.3em;
+    padding:16px 34px; border-radius:999px; min-height:52px; font-size:14px;
+    transition:transform .35s ease, background .35s, border-color .35s, box-shadow .35s}
+  .cta.primary{color:#141126; border:1px solid transparent;
+    background:linear-gradient(120deg,#ffe3c2,#ffc9dd 55%,#bcd9ff);
+    box-shadow:0 8px 44px rgba(255,201,221,.28)}
+  .cta.primary:hover{transform:translateY(-2px); box-shadow:0 14px 54px rgba(255,201,221,.4)}
+  .cta.ghost{color:var(--ink); background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px)}
+  .cta.ghost:hover{transform:translateY(-2px); border-color:rgba(226,224,255,.4)}
+  .entryNote{margin-top:20px; font-size:11px; letter-spacing:.24em; color:var(--faint)}
+
+  /* ---------- conversation ---------- */
+  /* the dialogue stream: plain text, no bubbles — the nebula speaks from
+     the left, you from the right; each new line slowly pushes the older
+     ones up and they fade as they rise */
+  #dialogue{position:fixed; z-index:5; left:50%; transform:translateX(-50%);
+    bottom:calc(134px + var(--bottom)); width:min(720px,calc(100vw - 44px));
+    display:flex; flex-direction:column; justify-content:flex-end; gap:10px;
+    pointer-events:none}
+  .dline{max-width:74%; font-weight:300;
+    font-size:clamp(13px,1.7vw,15px); line-height:1.8; letter-spacing:.06em;
+    text-shadow:0 2px 22px rgba(0,0,0,.92);
+    transition:opacity 1.25s ease, transform 1.15s cubic-bezier(.22,.61,.21,1)}
+  .dline.nebula{align-self:flex-start; text-align:left;
+    font-family:"Noto Serif SC",serif; color:rgba(230,228,255,.92)}
+  .dline.user{align-self:flex-end; text-align:right; color:rgba(255,233,210,.92)}
+  .dline.interim{color:rgba(255,233,210,.6)}
+  .dline.enter{opacity:0; transform:translateY(16px)}
+  #hint{position:fixed; z-index:5; left:0; right:0; bottom:calc(106px + var(--bottom));
+    padding:0 24px; text-align:center; pointer-events:none;
+    font-size:10px; letter-spacing:.32em; text-indent:.32em; color:var(--faint);
+    text-shadow:0 1px 16px rgba(0,0,0,.9);
+    opacity:0; transition:opacity 1.1s ease}
+  #hint.show{opacity:1}
+
+  #wave{position:fixed; z-index:5; left:50%; transform:translateX(-50%);
+    bottom:calc(64px + var(--bottom)); width:min(420px,72vw); height:34px; opacity:0; transition:opacity 1.2s}
+  body.entered #wave{opacity:.9}
+
+  .controls{position:fixed; z-index:6; right:22px; bottom:calc(20px + var(--bottom));
+    display:none; gap:10px}
+  body.entered .controls{display:flex; animation:fadeIn 1.2s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .ctl{width:46px;height:46px;border-radius:50%; cursor:pointer; display:grid; place-items:center;
+    color:var(--ink); background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px);
+    transition:border-color .3s, transform .3s, background .3s}
+  .ctl:hover{border-color:rgba(226,224,255,.45); transform:translateY(-2px)}
+  .ctl svg{width:19px;height:19px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round}
+  .ctl.off{color:var(--faint)}
+  .ctl .slash{display:none}
+  .ctl.off .slash{display:block}
+
+
+  /* ---------- sky / constellations ---------- */
+  #skyLabel{position:fixed; z-index:5; left:0; right:0;
+    top:calc(82px + env(safe-area-inset-top,0px)); text-align:center; pointer-events:none;
+    opacity:0; transition:opacity 1.4s ease}
+  body.entered #skyLabel{opacity:1}
+  #skyName{font-family:"Noto Serif SC",serif; font-weight:300;
+    font-size:clamp(18px,2.6vw,25px); letter-spacing:.52em; text-indent:.52em; color:var(--ink);
+    text-shadow:0 2px 30px rgba(0,0,0,.9);
+    transition:opacity .6s ease, font-size 1.6s ease, letter-spacing 1.6s ease}
+  #skyName.dim{opacity:.42; font-size:clamp(14px,2vw,18px)}
+  #skyName.focused{font-size:clamp(25px,3.8vw,37px); letter-spacing:.68em; text-indent:.68em}
+  #skySub{margin-top:7px; font-size:10px; letter-spacing:.34em; text-indent:.34em; color:var(--faint);
+    text-shadow:0 1px 18px rgba(0,0,0,.9)}
+  #knockToast{position:fixed; z-index:6; left:50%; top:calc(158px + env(safe-area-inset-top,0px));
+    transform:translate(-50%,-6px); padding:9px 18px; border-radius:999px; white-space:nowrap;
+    background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px);
+    font-size:11px; letter-spacing:.26em; text-indent:.26em; color:var(--ink);
+    opacity:0; pointer-events:none; transition:opacity .7s ease, transform .7s ease}
+  #knockToast.show{opacity:1; transform:translate(-50%,0)}
+  .ctl.invite{border-color:rgba(255,207,158,.55); animation:compassInvite 2.6s ease-in-out infinite}
+  .ctl.on{border-color:rgba(255,207,158,.8); color:var(--warm)}
+  @keyframes compassInvite{50%{box-shadow:0 0 18px 2px rgba(255,207,158,.35)}}
+
+  @media (max-width:640px){
+    .brand{left:18px} .status{right:18px}
+    .place{left:18px; bottom:auto; top:calc(76px + env(safe-area-inset-top,0px)); line-height:1.9}
+    .place .coordsLine,.place .signalLine{display:none}
+    .times{right:18px; bottom:calc(76px + var(--bottom))}
+    #entry{padding-bottom:calc(34px + var(--bottom))}
+    #dialogue{bottom:calc(142px + var(--bottom)); width:calc(100vw - 36px); gap:8px}
+    .dline{max-width:80%}
+    #hint{bottom:calc(114px + var(--bottom))}
+    #skyLabel{top:calc(150px + env(safe-area-inset-top,0px))}
+    #knockToast{top:calc(214px + env(safe-area-inset-top,0px)); font-size:10px; letter-spacing:.2em; text-indent:.2em}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important; transition-duration:.01s!important}
+  }
 </style>
 </head>
-<body>
-<main>
-<canvas id="scene" aria-label="试世界粒子星云，轻触产生涟漪"></canvas>
-<div id="tint" aria-hidden="true"></div>
+<body data-mode="idle">
+<canvas id="stage" aria-label="一颗由粒子组成的、会随声音呼吸的星球"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
 
-<header id="topbar">
- <div class="header-row">
-  <div class="logo-wrap">
-   <svg width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="rgba(210,228,255,0.9)" stroke-width="1.1" aria-hidden="true"><circle cx="20" cy="20" r="7"/><ellipse cx="20" cy="20" rx="17" ry="7" transform="rotate(-24 20 20)"/><ellipse cx="20" cy="20" rx="17" ry="7" transform="rotate(38 20 20)"/></svg>
-   <div>
-    <p class="logo serif">试世界</p>
-    <p class="logo-sub">SHI SHI JIE · TRY THE WORLD</p>
-   </div>
+<header class="chrome brand">试世界<small>我的版本 · TRYWORLD</small></header>
+<div class="chrome status"><span class="dot"></span><span id="statusText">星云在呼吸</span></div>
+<div class="chrome place">
+  <div class="cityLine"><span class="lockDot"></span><span id="locCity">信号寻找中</span></div>
+  <div class="coordsLine" id="locCoords">正在锁定你的城市</div>
+  <div class="signalLine"><span id="signalText">同城星 · 还没人进来</span><i></i><i></i><i></i><span id="signalMode">同城信号</span></div>
+  <div id="headingLine">朝向 — · 点罗盘抬头看星</div>
+  <b id="starCount">还没有留下星星</b>
+</div>
+<div class="chrome times"><b id="localTime">--:--:--</b> 本地<br><b id="sessionTime">00:00</b> 相聚</div>
+
+<section id="entry">
+  <h1>一颗会听你<br>说话的星球</h1>
+  <p>没有输入框，也没有菜单。你开口，它就醒来——你的声音会让星云扩散、变暖；你说完的每一句，都会在这里留下一颗星。</p>
+  <div class="ctaRow">
+    <button class="cta primary" id="enterMic" type="button">开始说话</button>
+    <button class="cta ghost" id="enterDemo" type="button">先看演示</button>
   </div>
-  <nav class="desk" id="navDesk" aria-label="试世界导航"></nav>
-  <button type="button" id="enterTop">进入试世界 →</button>
- </div>
- <nav class="mob" id="navMob" aria-label="试世界导航"></nav>
-</header>
-
-<p class="vertical">DEEP SPACE / EMOTIONAL SIGNAL · 深空情绪 · 信号场</p>
-<div id="coords"><p>39.9042° N</p><p>116.4074° E</p><p class="bj">BEIJING</p></div>
-
-<aside id="signal" aria-label="信号状态">
- <p class="sig-head">SIGNAL <span class="live-dot"></span></p>
- <dl>
-  <div class="row bordered"><dt>城市 CITY</dt><dd>北京 BEIJING</dd></div>
-  <div class="row bordered"><dt>状态 STATUS</dt><dd id="sigStatus">待接入</dd></div>
-  <div class="row bordered"><dt>情绪 EMOTION</dt><dd id="sigEmotion">平静</dd></div>
-  <div class="row"><dt>声纹 VOICE</dt><dd class="voice-cell"><span class="voice-bar"><span id="voiceBarFill" style="width:4%"></span></span><span id="voicePct">—</span></dd></div>
- </dl>
-</aside>
-
-<section id="centre">
- <p class="status-line">
-  <span class="ready-pill"><span class="live-dot"></span><span id="readyLive">READY</span></span>
-  <span id="signalLine">SIGNAL READY — BEIJING, CHINA</span>
-  <span class="hide-sm" id="signalZh">信号待接入</span>
- </p>
- <h1 id="headline" class="serif particle-text"><span class="l1">信号锁定</span><span class="l2">北京 <span class="china">China</span></span></h1>
- <p id="preHint">点击「进入我的世界」，星云会先以你的语言欢迎你，然后持续聆听、回应你。</p>
- <div id="liveInfo" style="display:none">
-  <p id="statusLabel">等待信号接入</p>
-  <p id="morphLabel" class="fade-in" style="display:none"></p>
-  <p id="heard" aria-live="polite" style="display:none"></p>
-  <p id="voiceHint" style="display:none"></p>
-  <p id="subtitle" class="fade-in" style="display:none"></p>
- </div>
+  <div class="entryNote">开始时会请求麦克风与位置 · 进去后点罗盘，对准星座，它会来到你面前 · 戴上耳机更好</div>
 </section>
 
-<video id="cam" autoplay muted playsinline aria-label="你的摄像头预览"></video>
-
-<div class="overlay" id="navOverlay" style="display:none">
- <section class="card fade-in">
-  <div class="card-head"><h2 id="navTitle" class="serif"></h2><button type="button" class="close-x" id="navClose" aria-label="关闭面板">✕</button></div>
-  <p id="navBody"></p>
- </section>
+<div id="skyLabel" aria-live="polite">
+  <div id="skyName" class="dim"></div>
+  <div id="skySub"></div>
 </div>
 
-<div class="overlay" id="gate">
- <section class="card fade-in">
-  <div class="close-row"><button type="button" class="close-x" id="gateClose" aria-label="关闭">✕</button></div>
-  <div id="deniedView" style="display:none">
-   <h2 class="denied-title">麦克风未开启</h2>
-   <p class="denied-body">请在浏览器设置里允许麦克风后，再试一次。</p>
-   <button type="button" class="btn-primary" id="retryMic">再次开启麦克风</button>
-  </div>
-  <div id="gateView">
-   <p class="gate-eyebrow">试世界 · TRY THE WORLD</p>
-   <h2 class="gate-title serif">欢迎来到我的世界</h2>
-   <div class="gate-lines">
-    <p>能做什么：和星云语音对话，它会记住你的称呼。</p>
-    <p>需要权限：麦克风（必需）、定位（判断语言）、摄像头（可选）。</p>
-    <p>随时可终止：说「关闭语音」，或在浏览器设置里撤销授权。</p>
-   </div>
-   <button type="button" class="btn-primary" id="enterBtn">进入我的世界 · 开启麦克风</button>
-   <button type="button" class="btn-cam" id="camToggle" aria-pressed="false">摄像头（可选，单独授权）：不开启</button>
-   <p class="gate-warn" id="recogWarn" style="display:none">星云会随你的声音律动，直接说话就好。</p>
-  </div>
- </section>
-</div>
+<div id="knockToast" aria-live="polite"></div>
 
-<footer id="footbar">
- <div class="foot-head">
-  <span><span class="hide-sm">AUDIO VISUALIZATION — </span><span id="voiceLabel">声纹</span> · <span id="stripState">待机</span></span>
-  <span id="footEmotion" aria-live="polite">情绪 · 平静</span>
- </div>
- <canvas id="strip" aria-label="实时声纹波形"></canvas>
- <div class="foot-row">
-  <p id="regionPresence">当前区域正在对话 · 1 人<span class="hide-sm"> · © 试世界 TRY THE WORLD</span></p>
-  <p class="foot-right">
-   <span class="time-cell"><span><span id="localLabel">当前位置时间</span><span class="hide-lg" id="localZone"></span></span><span class="time-val" id="localTime">--:--:--</span></span>
-   <span class="time-cell"><span><span id="sessionLabel">会话时间</span><span class="hide-lg"> SESSION</span></span><span class="time-val" id="sessionTime">00 : 00 : 00</span></span>
-   <span class="time-cell" id="serverMeta"><span>第 — 位访客</span><span class="time-val" id="serverUptime">--:--:--</span></span>
-   <span class="live-dot hide-sm"></span>
-   <span class="hide-xl" id="footStatus">等待信号接入</span>
-  </p>
- </div>
-</footer>
-</main>
+<div id="dialogue" aria-live="polite"></div>
+<div id="hint"></div>
+<canvas id="wave" width="840" height="68" aria-hidden="true"></canvas>
+
+<nav class="controls" aria-label="对话控制">
+  <button class="ctl invite" id="compassBtn" type="button" aria-label="用手机朝向看星座" title="抬头看星座">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>
+  </button>
+  <button class="ctl" id="soundBtn" type="button" aria-label="声音开或关" title="声音">
+    <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="slash" d="M4 4l16 16"/></svg>
+  </button>
+  <button class="ctl" id="talkBtn" type="button" aria-label="继续说话" title="说话 / 暂停">
+    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+  </button>
+  <button class="ctl" id="leaveBtn" type="button" aria-label="离开星云" title="离开">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</nav>
+
 <script>
+(function(){
 "use strict";
-const $=id=>document.getElementById(id);
-/* ===== copy tables (mirrors local shi-shi-jie App.tsx; es/fr/pt/de return
-   greetings completed here — local only had zh/en/ja/ko) ===== */
-const EMOTION_LABEL={calm:"平静",happy:"愉悦",tense:"紧绷 · 正在安抚",sad:"低落 · 正在温暖",excited:"高涨 · 正在平缓"};
-const PALETTES={
- calm:{bg:[6,8,28],a:[110,200,255],b:[150,130,255],c:[235,245,255]},
- happy:{bg:[24,8,34],a:[255,190,110],b:[255,130,180],c:[255,244,214]},
- excited:{bg:[5,20,30],a:[90,230,210],b:[120,160,255],c:[230,255,248]},
- tense:{bg:[4,22,24],a:[90,220,190],b:[80,170,220],c:[225,255,244]},
- sad:{bg:[22,12,30],a:[255,176,102],b:[220,130,170],c:[255,238,210]}};
-const GREETINGS={
- zh:"欢迎来到我的世界。我是试世界，信号已锁定北京。直接开口和我说话，我会一直听、一直回应。想让我安静时，说一声关闭语音。",
- en:"Welcome to my world. I am TryWorld, signal locked on Beijing. Just speak — I will keep listening and replying. Say voice off whenever you want quiet.",
- ja:"私の世界へようこそ。試世界です。信号は北京にロックされています。そのまま話しかけてください。ずっと聞いて、答えます。",
- ko:"내 세계에 오신 것을 환영합니다. 저는 시세계입니다. 신호는 베이징에 고정되었습니다. 편하게 말씀하세요. 계속 듣고 답하겠습니다.",
- es:"Bienvenido a mi mundo. Soy TryWorld, señal bloqueada en Pekín. Háblame directamente: seguiré escuchando y respondiendo.",
- fr:"Bienvenue dans mon monde. Je suis TryWorld, signal verrouillé sur Pékin. Parlez-moi directement, je continuerai d'écouter et de répondre.",
- pt:"Bem-vindo ao meu mundo. Eu sou o TryWorld, sinal travado em Pequim. Fale comigo diretamente: continuarei ouvindo e respondendo.",
- de:"Willkommen in meiner Welt. Ich bin TryWorld, Signal auf Peking gesperrt. Sprich einfach mit mir — ich höre weiter zu und antworte."};
-const RETURN_GREETINGS={
- zh:{generic:"你又回来了，欢迎回到我的世界。今天情绪怎么样，开心吗？有什么开心的事，分享给我听听。",
-     low:"你又回来了。上次你好像有点低沉，今天好些了吗？发生什么了，慢慢跟我说，我听着。",
-     happy:"你又回来了，听得出上次你很开心。今天呢？有什么开心的事，分享给我吧。"},
- en:{generic:"You are back — welcome back to my world. How is your mood today, are you happy? Share something good with me.",
-     low:"You are back. Last time you sounded a little low — are you better today? What happened? Tell me slowly, I am listening.",
-     happy:"You are back. You sounded happy last time — how about today? Share something that made you smile."},
- ja:{generic:"また来てくれましたね。私の世界へお帰りなさい。今日の気分はどうですか。嬉しいことがあれば聞かせてください。",
-     low:"また来てくれましたね。前回は少し沈んでいました。今日はどうですか。何があったのか、ゆっくり聞かせてください。",
-     happy:"また来てくれましたね。前回は楽しそうでした。今日はどうですか。嬉しいことを聞かせてください。"},
- ko:{generic:"다시 오셨네요. 내 세계에 돌아온 것을 환영합니다. 오늘 기분은 어때요, 행복한가요? 기쁜 일이 있으면 나눠 주세요.",
-     low:"다시 오셨네요. 지난번에는 조금 가라앉아 보였어요. 오늘은 좀 나아졌나요? 무슨 일이 있었는지 천천히 말해 주세요.",
-     happy:"다시 오셨네요. 지난번에는 행복해 보였어요. 오늘은 어때요? 기쁜 일을 나눠 주세요."},
- es:{generic:"Has vuelto, bienvenido de nuevo a mi mundo. ¿Cómo está tu ánimo hoy, estás contento? Comparte algo bueno conmigo.",
-     low:"Has vuelto. La última vez sonabas un poco bajo. ¿Estás mejor hoy? ¿Qué pasó? Cuéntamelo despacio, te escucho.",
-     happy:"Has vuelto. La última vez sonabas contento. ¿Y hoy? Comparte algo que te haya hecho sonreír."},
- fr:{generic:"Vous êtes de retour, bienvenue à nouveau dans mon monde. Comment est votre humeur aujourd'hui, êtes-vous heureux ? Partagez quelque chose de bien avec moi.",
-     low:"Vous êtes de retour. La dernière fois, vous sembliez un peu bas. Allez-vous mieux aujourd'hui ? Que s'est-il passé ? Racontez-moi doucement, je vous écoute.",
-     happy:"Vous êtes de retour. Vous sembliez heureux la dernière fois. Et aujourd'hui ? Partagez quelque chose qui vous a fait sourire."},
- pt:{generic:"Você voltou, bem-vindo de volta ao meu mundo. Como está seu humor hoje, você está feliz? Compartilhe algo bom comigo.",
-     low:"Você voltou. Da última vez você parecia um pouco para baixo. Está melhor hoje? O que aconteceu? Me conte devagar, estou ouvindo.",
-     happy:"Você voltou. Da última vez você parecia feliz. E hoje? Compartilhe algo que te fez sorrir."},
- de:{generic:"Du bist zurück, willkommen zurück in meiner Welt. Wie ist deine Stimmung heute, bist du glücklich? Teile etwas Schönes mit mir.",
-     low:"Du bist zurück. Letztes Mal klangst du etwas niedergeschlagen. Geht es dir heute besser? Was ist passiert? Erzähl es mir langsam, ich höre zu.",
-     happy:"Du bist zurück. Letztes Mal klangst du glücklich. Und heute? Teile etwas, das dich zum Lächeln gebracht hat."}};
-const NAME_ASK={
- zh:"对了，我该怎么称呼你？告诉我你的名字，下次你回来，我会喊你的名字。",
- en:"By the way, what should I call you? Tell me your name, and next time you return I will greet you by it.",
- ja:"ところで、あなたを何と呼べばいいですか。名前を教えてください。次に来たとき、名前で呼びます。",
- ko:"그런데 당신을 뭐라고 부르면 좋을까요? 이름을 알려 주세요. 다음에 오시면 이름으로 불러 드릴게요.",
- es:"Por cierto, ¿cómo debo llamarte? Dime tu nombre y la próxima vez te saludaré por él.",
- fr:"Au fait, comment dois-je vous appeler ? Dites-moi votre nom, et la prochaine fois je vous saluerai par ce nom.",
- de:"Übrigens, wie soll ich dich nennen? Sag mir deinen Namen, und beim nächsten Mal begrüße ich dich damit.",
- pt:"Aliás, como devo te chamar? Me diga seu nome e, da próxima vez, vou te cumprimentar por ele."};
-const NAME_ACK={
- zh:n=>`好的，${n}，记住了。以后你回来，我就这样喊你。想聊什么，直接开口吧。`,
- en:n=>`Got it, ${n}. I will remember. Next time you return, I will greet you by name. Now, just speak — I am listening.`,
- ja:n=>`わかりました、${n}さん。覚えました。次に来たときも名前で呼びます。どうぞ話しかけてください。`,
- ko:n=>`알겠어요, ${n}님. 기억할게요. 다음에 오시면 이름으로 부를게요. 편하게 말씀하세요.`,
- es:n=>`Entendido, ${n}. Lo recordaré. La próxima vez te saludaré por tu nombre. Háblame cuando quieras.`,
- fr:n=>`C'est noté, ${n}. Je m'en souviendrai. La prochaine fois, je vous saluerai par votre nom. Parlez-moi librement.`,
- de:n=>`Verstanden, ${n}. Ich merke es mir. Beim nächsten Mal begrüße ich dich mit deinem Namen. Sprich einfach los.`,
- pt:n=>`Entendido, ${n}. Vou lembrar. Da próxima vez, te cumprimento pelo nome. Pode falar comigo.`};
-function extractName(text){
- const clean=text.trim().replace(/[。！？.!?,，、]/g," ").trim();
- const patterns=[
-  /(?:我叫|叫我|我是|我的名字是|名字是|称呼我|以后叫我|改叫我)\s*([^\s]{1,12})/,
-  /(?:my name is|call me|i am|i'm)\s+([A-Za-z][A-Za-z' -]{0,24})/i,
-  /(?:名前は|私は)\s*([^\s]{1,10})/,
-  /(?:이름은|저는)\s*([^\s]{1,10})/];
- for(const re of patterns){
-  const m=clean.match(re);
-  const name=m&&m[1]&&m[1].trim().replace(/(吧|呀|啊|啦|了|的)$/,"");
-  if(name&&name.length>=1&&name.length<=24)return name;
- }
- if(clean.length>=1&&clean.length<=8&&!/[?？吗呢么]/.test(clean))return clean.replace(/\s+/g,"");
- return null;
-}
-function languageFromTimezone(){
- try{
-  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";
-  if(/Asia\/(Shanghai|Urumqi|Hong_Kong|Taipei|Chongqing|Harbin|Kashgar|Macau)/.test(tz))return"zh-CN";
-  if(tz==="Asia/Tokyo")return"ja-JP";
-  if(tz==="Asia/Seoul")return"ko-KR";
-  if(/Europe\/(Madrid|Paris|Berlin|Lisbon)/.test(tz))
-   return tz.endsWith("Madrid")?"es-ES":tz.endsWith("Paris")?"fr-FR":tz.endsWith("Lisbon")?"pt-PT":"de-DE";
-  if(/America\/(Mexico_City|Bogota|Lima|Santiago|Buenos_Aires)/.test(tz))return"es-MX";
-  if(/America\/Sao_Paulo/.test(tz))return"pt-BR";
-  return null;
- }catch(e){return null}
-}
-/* Language from coordinates. Only the derived language is kept, never the
-   position: coordinates are never stored, sent out, or displayed (the page
-   always shows the fixed Beijing coordinates). */
-function languageFromCoords(lat,lon){
- const inBox=(la0,la1,lo0,lo1)=>lat>=la0&&lat<=la1&&lon>=lo0&&lon<=lo1;
- if(inBox(31,46,129,146))return"ja-JP";
- if(inBox(34,40,126,130))return"ko-KR";
- if(inBox(18,54,73,135))return"zh-CN";
- if(inBox(36,44,-10,4))return"es-ES";
- if(inBox(42,51,-5,8))return"fr-FR";
- if(inBox(47,55,5,15))return"de-DE";
- if(inBox(37,42,-10,-6))return"pt-PT";
- if(inBox(-34,5,-74,-34))return"pt-BR";
- if(inBox(14,33,-118,-86)||inBox(-56,12,-82,-60))return"es-MX";
- if(inBox(24,50,-125,-66)||inBox(49,61,-8,2)||inBox(-39,-10,112,154))return"en-US";
- return null;
-}
-/* Pre-recorded Chinese greetings (same mp3s as local): fallback when
-   speechSynthesis silently never starts, so entry is never silent. */
-function greetingAudioFor(text){
- /* Absolute path: relative "assets/..." breaks if the page URL ever gains
-    a path. Fuzzy match: returning greetings get the visitor's name spliced
-    in, so exact equality used to miss and lose the mp3 entirely. */
- if(text.startsWith("欢迎来到我的世界"))return"/assets/greeting-zh.mp3";
- if(text.includes("你又回来了")){
-  if(text.includes("低沉"))return"/assets/return-low-zh.mp3";
-  if(text.includes("上次你很开心"))return"/assets/return-happy-zh.mp3";
-  return"/assets/return-generic-zh.mp3";
- }
- return null;
-}
-const EMOTION_TINT={
- calm:{vignette:"rgba(70,130,255,0.16)",accent:"#9fd8ff",glow:"rgba(130,190,255,0.5)"},
- happy:{vignette:"rgba(255,150,90,0.20)",accent:"#ffd29f",glow:"rgba(255,180,110,0.55)"},
- excited:{vignette:"rgba(60,230,200,0.18)",accent:"#9ff5e2",glow:"rgba(90,230,210,0.55)"},
- tense:{vignette:"rgba(50,200,170,0.20)",accent:"#9fe8d2",glow:"rgba(90,220,190,0.5)"},
- sad:{vignette:"rgba(255,160,90,0.22)",accent:"#ffc79f",glow:"rgba(255,176,102,0.55)"}};
-const THING_WORDS=[
- "月亮","星星","太阳","地球","海洋","大海","山","河流","森林","花","玫瑰",
- "树","雨","雪","云","彩虹","猫","狗","鸟","鱼","蝴蝶","马","熊猫",
- "房子","家","城市","北京","汽车","飞机","火车","船","火箭","自行车",
- "咖啡","茶","酒","蛋糕","苹果","西瓜","书","手机","电脑","吉他","钢琴",
- "音乐","爱心","心","眼睛","手","灯","桥","塔","岛","沙漠","草原",
- "moon","star","sun","earth","sea","ocean","mountain","river","forest",
- "flower","rose","tree","rain","snow","cloud","rainbow","cat","dog",
- "bird","fish","butterfly","house","home","city","car","plane","train",
- "boat","rocket","coffee","tea","cake","apple","book","phone","guitar",
- "piano","music","heart","eye","light","bridge","island"];
-const THING_SYMBOLS={
- "爱心":"♥","心":"♥","heart":"♥","星星":"★","star":"★",
- "月亮":"☾","moon":"☾","太阳":"☀","sun":"☀","花":"❀","flower":"❀",
- "玫瑰":"❀","rose":"❀","雪":"❄","snow":"❄","音乐":"♪","music":"♪",
- "地球":"◎","earth":"◎","眼睛":"◉","eye":"◉","云":"☁","cloud":"☁",
- "雨":"☂","rain":"☂"};
-function scanThing(text){
- const lower=text.toLowerCase();
- for(const word of THING_WORDS)if(lower.includes(word))return word;
- return null;
-}
-const NAV_ITEMS=["首页","探索","全球信号","城市档案","关于"];
-const NAV_PANELS={
- "探索":{title:"探索 · 只用声音",body:"这里没有输入框，也不用按键。点击「进入试世界」开启麦克风后直接开口，星云会听你的声纹、感受情绪，用机械声以你的语言回应。想安静时，说一声「关闭语音」即可。"},
- "城市档案":{title:"城市档案 · 北京 BEIJING",body:"纬度 39.9042° N，经度 116.4074° E。信号状态：已锁定。你的情绪会让星云缓慢变色——低落时变暖陪伴，紧绷时转青安抚。"},
- "关于":{title:"关于试世界",body:"试世界是一次向世界发出的温柔试探：一团无五官的粒子星云，只靠声音与你相认。摄像头为可选的单独授权，不开启也不影响对话。"}};
-/* Keyword emotion cue, combined with voice volume/centroid judgement. */
-function keywordEmotion(text){
- if(/难过|伤心|低落|想哭|哭了|不开心|抑郁|孤单|寂寞|sad|depressed|lonely|泣|悲し|슬프|triste/i.test(text))return"sad";
- if(/紧张|焦虑|压力大|烦躁|害怕|担心|anxious|stressed|nervous|緊張|不安|긴장/i.test(text))return"tense";
- if(/太棒了|太好了|兴奋|激动|amazing|awesome|excited|すごい|대박/i.test(text))return"excited";
- if(/开心|高兴|快乐|幸福|喜欢|happy|glad|joy|嬉しい|행복|feliz|heureux|glücklich/i.test(text))return"happy";
- return null;
-}
+var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var canvas = document.getElementById("stage"), ctx = canvas.getContext("2d");
+var wave = document.getElementById("wave"), wctx = wave.getContext("2d");
+var dialogueEl = document.getElementById("dialogue"),
+    hintEl = document.getElementById("hint"), statusEl = document.getElementById("statusText"),
+    starCountEl = document.getElementById("starCount");
 
-/* ===== state ===== */
-let phase="gate",status="idle",emotion="calm",panel="首页";
-let cameraWanted=false,cameraOn=false,gateOpen=true,transitioning=false,entering=false;
-function detectLanguage(){
- const tz=languageFromTimezone();if(tz)return tz;
- const langs=[...(navigator.languages||[]),navigator.language||""];
- for(const l of langs){const k=String(l).toLowerCase().split("-")[0];
-  if(k==="zh")return"zh-CN";if(k==="ja")return"ja-JP";if(k==="ko")return"ko-KR";}
- /* Fixed Beijing signal + Chinese UI: never fall through to a WebView's
-    en-US default. English only when the visitor actually speaks it. */
- return"zh-CN";
+var W=0,H=0,DPR=1,CX=0,CY=0,R=200;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 1.75);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+"px"; canvas.style.height = H+"px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  CX = W/2; CY = H*(W<640?0.335:0.40);
+  R = Math.min(W,H)*(W<640?0.30:0.315);
+  ctx.fillStyle = "#03040a"; ctx.fillRect(0,0,W,H);
 }
-function languageFromUtterance(text){
- if(/[\u4e00-\u9fff]/.test(text)&&!/[\u3040-\u30ff]/.test(text))return"zh-CN";
- if(/[\u3040-\u30ff]/.test(text))return"ja-JP";
- if(/[\uac00-\ud7af]/.test(text))return"ko-KR";
- return null;
-}
-let language=detectLanguage();
-/* Page text, model reply and voice all use this one language. */
-const UI={
-zh:{nav:["首页","探索","全球信号","城市档案","关于"],enter:"进入试世界 →",reopen:"重新开启语音",closeVoice:"关闭语音",lock:"信号锁定",city:"北京",china:"China",pre:"点击「进入我的世界」，星云会先以你的语言欢迎你，然后持续聆听、回应你。",welcome:"欢迎来到我的世界",can:"能做什么：和星云语音对话，它会记住你的称呼。",perm:"需要权限：麦克风（必需）、定位（判断语言）、摄像头（可选）。",stop:"随时可终止：说「关闭语音」，或在浏览器设置里撤销授权。",enterBtn:"进入我的世界 · 开启麦克风",connecting:"正在接入信号…",camOff:"摄像头（可选，单独授权）：不开启",camOn:"摄像头（可选，单独授权）：已同意开启",denied:"麦克风未开启",deniedBody:"请在浏览器设置里允许麦克风后，再试一次。",retry:"再次开启麦克风",wait:"等待信号接入",listening:"聆听中 · 直接说话",thinking:"星云思考中",speaking:"星云回应中",off:"语音已关闭",locked:"信号已锁定",ready:"信号待接入",standby:"待机",emotion:"情绪",voice:"声纹",local:"当前位置时间",session:"会话时间",visitor:n=>"第 "+n+" 位访客 · 服务器运行",region:(r,n)=>r+"正在对话 · "+n+" 人",global:(g,r,p)=>"全球正在对话 "+g+" 人。\n当前城市信号强度 "+r+"/"+g+" · "+p+"%",emo:{calm:"平静",happy:"愉悦",tense:"紧绷 · 正在安抚",sad:"低落 · 正在温暖",excited:"高涨 · 正在平缓"}},
-en:{nav:["Home","Explore","Global Signal","City File","About"],enter:"Enter TryWorld →",reopen:"Restart voice",closeVoice:"Voice off",lock:"Signal Locked",city:"Beijing",china:"China",pre:"Tap Enter my world — the nebula welcomes you in your language, then keeps listening and replying.",welcome:"Welcome to my world",can:"What it does: talk with the nebula by voice; it remembers your name.",perm:"Permissions: microphone (required), location (for language), camera (optional).",stop:"Stop anytime: say voice off, or revoke permission in browser settings.",enterBtn:"Enter my world · Enable microphone",connecting:"Connecting…",camOff:"Camera (optional, separate consent): off",camOn:"Camera (optional, separate consent): on",denied:"Microphone off",deniedBody:"Allow the microphone in browser settings, then try again.",retry:"Enable microphone again",wait:"Waiting for signal",listening:"Listening · just speak",thinking:"Nebula thinking",speaking:"Nebula replying",off:"Voice off",locked:"Signal locked",ready:"Signal ready",standby:"Standby",emotion:"Emotion",voice:"Voice",local:"Local time",session:"Session",visitor:n=>"Visitor "+n+" · server up",region:(r,n)=>r+" talking now · "+n,global:(g,r,p)=>g+" people talking worldwide.\nCity signal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calm",happy:"Happy",tense:"Tense · soothing",sad:"Low · warming",excited:"Bright · settling"}},
-ja:{nav:["ホーム","探索","世界信号","都市記録","概要"],enter:"試世界へ →",reopen:"音声を再開",closeVoice:"音声オフ",lock:"信号ロック",city:"北京",china:"China",pre:"「私の世界へ」を押すと、星雲があなたの言語で迎え、聞き続け、答えます。",welcome:"私の世界へようこそ",can:"できること：星雲と音声で話し、名前を覚えます。",perm:"権限：マイク（必須）、位置（言語判定）、カメラ（任意）。",stop:"いつでも停止：音声オフと言うか、ブラウザ設定で取り消してください。",enterBtn:"私の世界へ · マイクをオン",connecting:"接続中…",camOff:"カメラ（任意）：オフ",camOn:"カメラ（任意）：オン",denied:"マイクがオフです",deniedBody:"ブラウザ設定でマイクを許可して、もう一度試してください。",retry:"マイクを再度オン",wait:"信号待ち",listening:"聞いています · 話してください",thinking:"星雲が考え中",speaking:"星雲が返答中",off:"音声オフ",locked:"信号ロック済み",ready:"信号待機",standby:"待機",emotion:"感情",voice:"声紋",local:"現在地の時間",session:"セッション",visitor:n=>"訪問者 "+n+" · 稼働中",region:(r,n)=>r+"で対話中 · "+n+"人",global:(g,r,p)=>"世界で対話中 "+g+"人。\n都市信号 "+r+"/"+g+" · "+p+"%",emo:{calm:"平静",happy:"嬉しい",tense:"緊張 · 安抚中",sad:"沈み · 温め中",excited:"高揚 · 落ち着き中"}},
-ko:{nav:["홈","탐색","글로벌 신호","도시 기록","소개"],enter:"시세계 입장 →",reopen:"음성 다시 켜기",closeVoice:"음성 끄기",lock:"신호 고정",city:"베이징",china:"China",pre:"내 세계 입장을 누르면 성운이 당신의 언어로 맞이하고 계속 듣고 답합니다.",welcome:"내 세계에 오신 것을 환영합니다",can:"할 수 있는 것: 성운과 음성 대화, 이름을 기억합니다.",perm:"권한: 마이크(필수), 위치(언어 판단), 카메라(선택).",stop:"언제든 중단: 음성 끄기라고 말하거나 브라우저 설정에서 취소하세요.",enterBtn:"내 세계 입장 · 마이크 켜기",connecting:"연결 중…",camOff:"카메라(선택): 끔",camOn:"카메라(선택): 켬",denied:"마이크가 꺼져 있습니다",deniedBody:"브라우저 설정에서 마이크를 허용한 뒤 다시 시도하세요.",retry:"마이크 다시 켜기",wait:"신호 대기",listening:"듣는 중 · 말씀하세요",thinking:"성운 생각 중",speaking:"성운 응답 중",off:"음성 꺼짐",locked:"신호 고정됨",ready:"신호 대기",standby:"대기",emotion:"감정",voice:"성문",local:"현재 위치 시간",session:"세션",visitor:n=>n+"번째 방문자 · 서버 가동",region:(r,n)=>r+" 대화 중 · "+n+"명",global:(g,r,p)=>"전 세계 대화 중 "+g+"명.\n도시 신호 "+r+"/"+g+" · "+p+"%",emo:{calm:"평온",happy:"기쁨",tense:"긴장 · 달래는 중",sad:"가라앉음 · 따뜻하게",excited:"들뜸 · 가라앉히는 중"}},
-es:{nav:["Inicio","Explorar","Señal global","Ciudad","Acerca"],enter:"Entrar →",reopen:"Reiniciar voz",closeVoice:"Voz apagada",lock:"Señal bloqueada",city:"Pekín",china:"China",pre:"Toca Entrar: la nebulosa te recibe en tu idioma y sigue escuchando.",welcome:"Bienvenido a mi mundo",can:"Qué hace: hablar con la nebulosa; recuerda tu nombre.",perm:"Permisos: micrófono (necesario), ubicación (idioma), cámara (opcional).",stop:"Detén cuando quieras: di voz apagada o revoca el permiso.",enterBtn:"Entrar · Activar micrófono",connecting:"Conectando…",camOff:"Cámara (opcional): apagada",camOn:"Cámara (opcional): encendida",denied:"Micrófono apagado",deniedBody:"Permite el micrófono en ajustes y prueba otra vez.",retry:"Activar micrófono",wait:"Esperando señal",listening:"Escuchando · habla",thinking:"Pensando",speaking:"Respondiendo",off:"Voz apagada",locked:"Señal bloqueada",ready:"Señal lista",standby:"En espera",emotion:"Emoción",voice:"Voz",local:"Hora local",session:"Sesión",visitor:n=>"Visitante "+n+" · servidor",region:(r,n)=>r+" hablando · "+n,global:(g,r,p)=>g+" hablando en el mundo.\nSeñal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calma",happy:"Alegría",tense:"Tensión",sad:"Bajo",excited:"Energía"}},
-fr:{nav:["Accueil","Explorer","Signal mondial","Ville","À propos"],enter:"Entrer →",reopen:"Relancer la voix",closeVoice:"Voix coupée",lock:"Signal verrouillé",city:"Pékin",china:"China",pre:"Touchez Entrer : la nébuleuse vous accueille dans votre langue.",welcome:"Bienvenue dans mon monde",can:"Fonction : parler à la nébuleuse ; elle retient votre nom.",perm:"Autorisations : micro (requis), position (langue), caméra (optionnel).",stop:"Arrêt à tout moment : dites voix coupée ou révoquez l'autorisation.",enterBtn:"Entrer · Activer le micro",connecting:"Connexion…",camOff:"Caméra (optionnel) : off",camOn:"Caméra (optionnel) : on",denied:"Micro coupé",deniedBody:"Autorisez le micro dans les réglages, puis réessayez.",retry:"Activer le micro",wait:"Attente du signal",listening:"Écoute · parlez",thinking:"Réflexion",speaking:"Réponse",off:"Voix coupée",locked:"Signal verrouillé",ready:"Signal prêt",standby:"Veille",emotion:"Émotion",voice:"Voix",local:"Heure locale",session:"Session",visitor:n=>"Visiteur "+n+" · serveur",region:(r,n)=>r+" en dialogue · "+n,global:(g,r,p)=>g+" en dialogue dans le monde.\nSignal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calme",happy:"Joie",tense:"Tension",sad:"Bas",excited:"Élan"}},
-de:{nav:["Start","Entdecken","Globales Signal","Stadt","Über"],enter:"Eintreten →",reopen:"Stimme neu starten",closeVoice:"Stimme aus",lock:"Signal gesperrt",city:"Peking",china:"China",pre:"Tippe auf Eintreten — der Nebel begrüßt dich in deiner Sprache.",welcome:"Willkommen in meiner Welt",can:"Funktion: mit dem Nebel sprechen; er merkt sich deinen Namen.",perm:"Rechte: Mikrofon (nötig), Standort (Sprache), Kamera (optional).",stop:"Jederzeit stoppen: Stimme aus sagen oder Recht entziehen.",enterBtn:"Eintreten · Mikrofon an",connecting:"Verbinden…",camOff:"Kamera (optional): aus",camOn:"Kamera (optional): an",denied:"Mikrofon aus",deniedBody:"Erlaube das Mikrofon in den Einstellungen und versuche es erneut.",retry:"Mikrofon erneut an",wait:"Warte auf Signal",listening:"Höre zu · sprich",thinking:"Denkt nach",speaking:"Antwortet",off:"Stimme aus",locked:"Signal gesperrt",ready:"Signal bereit",standby:"Bereit",emotion:"Gefühl",voice:"Stimme",local:"Ortszeit",session:"Sitzung",visitor:n=>"Besucher "+n+" · Server",region:(r,n)=>r+" im Gespräch · "+n,global:(g,r,p)=>g+" weltweit im Gespräch.\nSignal "+r+"/"+g+" · "+p+"%",emo:{calm:"Ruhig",happy:"Froh",tense:"Angespannt",sad:"Niedrig",excited:"Lebhaft"}},
-pt:{nav:["Início","Explorar","Sinal global","Cidade","Sobre"],enter:"Entrar →",reopen:"Reiniciar voz",closeVoice:"Voz desligada",lock:"Sinal travado",city:"Pequim",china:"China",pre:"Toque em Entrar: a nebulosa recebe você no seu idioma.",welcome:"Bem-vindo ao meu mundo",can:"Função: falar com a nebulosa; ela lembra seu nome.",perm:"Permissões: microfone (necessário), localização (idioma), câmera (opcional).",stop:"Pare quando quiser: diga voz desligada ou revogue a permissão.",enterBtn:"Entrar · Ligar microfone",connecting:"Conectando…",camOff:"Câmera (opcional): desligada",camOn:"Câmera (opcional): ligada",denied:"Microfone desligado",deniedBody:"Permita o microfone nas configurações e tente de novo.",retry:"Ligar microfone",wait:"Aguardando sinal",listening:"Ouvindo · fale",thinking:"Pensando",speaking:"Respondendo",off:"Voz desligada",locked:"Sinal travado",ready:"Sinal pronto",standby:"Espera",emotion:"Emoção",voice:"Voz",local:"Hora local",session:"Sessão",visitor:n=>"Visitante "+n+" · servidor",region:(r,n)=>r+" conversando · "+n,global:(g,r,p)=>g+" conversando no mundo.\nSinal "+r+"/"+g+" · "+p+"%",emo:{calm:"Calma",happy:"Alegria",tense:"Tensão",sad:"Baixo",excited:"Energia"}}};
-const ui=()=>UI[langKey()]||UI.zh;
-function applyI18n(){
- const t=ui();document.documentElement.lang=language;
- document.querySelectorAll("nav button").forEach((b,i)=>{const idx=NAV_ITEMS.indexOf(b.dataset.nav);if(idx>=0)b.textContent=t.nav[idx]});
- const h=document.querySelector("#headline .l1");if(h)h.textContent=t.lock;
- const l2=document.querySelector("#headline .l2");if(l2)l2.innerHTML=t.city+' <span class="china">'+t.china+"</span>";
- $("preHint").textContent=t.pre;
- const gt=document.querySelector(".gate-title");if(gt)gt.textContent=t.welcome;
- const gl=document.querySelectorAll(".gate-lines p");
- if(gl[0])gl[0].textContent=t.can;if(gl[1])gl[1].textContent=t.perm;if(gl[2])gl[2].textContent=t.stop;
- const dt=document.querySelector(".denied-title");if(dt)dt.textContent=t.denied;
- const db=document.querySelector(".denied-body");if(db)db.textContent=t.deniedBody;
- $("retryMic").textContent=t.retry;
- $("voiceLabel").textContent=t.voice;$("localLabel").textContent=t.local;$("sessionLabel").textContent=t.session;
- if(visitors)$("serverMeta").firstElementChild.textContent=t.visitor(visitors);
- render();
-}
-const recogSupported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
-let level=0,mood="calm",speaking=false,listening=false,busy=false;
-let ripples=[],freqData=null,analyser=null,micStream=null,camStream=null,recog=null,recogWanted=false;
-/* Microphone permission is requested at most once per explicit user action.
-   micDenied/recogDenied latch after a refusal so no watchdog, restart timer
-   or reply cycle can ever re-prompt; only an explicit retry tap clears them. */
-let micRequest=null,micGranted=false,micDenied=false,camDenied=false;
-let micPermState="unknown",recogDenied=false,recogActive=false,recogStartedOnce=false;
-let recogRestartTimer=null,recogErrorStreak=0,voiceStopped=false;
-let history=[],features={energy:0,centroid:0,variability:0,lastVoice:0,samples:0};
-let emotionShownAt=0,transitionStart=-100000,interim="",pendingUtterance="";
-let voicedMs=0,lastVoicedAt=0,lastSubmitAt=0,lastSpeakEnd=0,restartDelay=300;
-let morph=null,returning=false,lastEmotion=null,voiceprintMatch="unknown";
-let profileAcc={n:0,energy:0,centroid:0,variability:0,zcr:0,low:0,mid:0,high:0};
-let storedProfile=null,audioEl=null,audioCtx=null,failedSpeak=null;
-let visitorName="",awaitingName=false,nameAttempts=0,interimTimer=null;
-let elapsed=0,levelPct=0,visitors=null,serverBorn=null;
-let presenceGlobal=1,presenceRegion=1,presenceLabel="当前区域";
-const langKey=()=>language.toLowerCase().split("-")[0]||"zh";
-const isZh=()=>language.toLowerCase().startsWith("zh");
-const lerp=(a,b,t)=>a+(b-a)*t,clamp01=v=>Math.min(1,Math.max(0,v));
+window.addEventListener("resize", resize); resize();
 
-/* ===== voiceprint profile: one key, migrating the old online keys ===== */
-function loadProfile(){
- let profile=null;
- try{const raw=localStorage.getItem("tryworld-voiceprint");if(raw)profile=JSON.parse(raw)}catch(e){}
- if(!profile||typeof profile!=="object")profile={};
- try{
-  const oldName=localStorage.getItem("tw-name"),oldMood=localStorage.getItem("tw-mood");
-  if(oldName&&!profile.name){profile.name=oldName;if(!profile.visits)profile.visits=1}
-  if(oldMood&&!profile.lastEmotion)
-   profile.lastEmotion=oldMood==="低落"||oldMood==="温暖"?"sad":oldMood==="开心"?"happy":"calm";
-  localStorage.removeItem("tw-name");localStorage.removeItem("tw-mood");
-  localStorage.removeItem("tw-voiceprint");localStorage.removeItem("tw-lang");
- }catch(e){}
- return profile;
+/* ---------------- state ---------------- */
+var S = {
+  entered:false, demo:false, mode:"idle", stage:"entry", // entry|askName|chat
+  name:"", level:0, levelSm:0, bass:0, mid:0, high:0, centroid:0.4,
+  warmth:0.45, warmthT:0.45, speed:1, speedT:1, density:1, densityT:1,
+  rotY:0.6, rotX:0.82, zoom:1, parX:0, parY:0, parXT:0, parYT:0,
+  sound:true, listening:false, speaking:false, thinkUntil:0,
+  morph:0, morphT:0, morphHoldUntil:0, turn:0, lastUser:"", entryScale:0.84,
+  px:-9999, py:-9999, pDown:false,
+  viewAz:180, viewAlt:38, viewAzT:180, viewAltT:38,
+  orientOn:false, orientSeen:false, viewTouched:false,
+  skyFocus:0, focusDx:0, focusDy:0
+};
+function setMode(m, label){
+  S.mode = m; document.body.dataset.mode = m;
+  if(label) statusEl.textContent = LOC.lang.indexOf("en")===0 && STATUS_EN[label] ? STATUS_EN[label] : label;
 }
-function saveProfile(patch){
- try{
-  const prev=JSON.parse(localStorage.getItem("tryworld-voiceprint")||"{}");
-  localStorage.setItem("tryworld-voiceprint",JSON.stringify(Object.assign({},prev,patch)));
- }catch(e){}
-}
+var STATUS_EN={"星云在呼吸":"the nebula breathes","在听你说":"listening","星云在说话":"the nebula speaks","星云在想":"the nebula thinks","演示结束":"demo ended"};
 
-/* ===== UI rendering ===== */
-function statusLabelText(){
- const t=ui();
- if(phase!=="live")return t.wait;
- return status==="listening"?t.listening:status==="thinking"?t.thinking:
-  status==="speaking"?t.speaking:status==="off"?t.off:t.locked;
+/* ---------------- location: signal lock on your city ---------------- */
+/* [city, country, lat, lon, timezone, lang] */
+var CITIES=[
+["北京","China",39.90,116.40,"Asia/Shanghai","zh-CN"],["上海","China",31.23,121.47,"Asia/Shanghai","zh-CN"],
+["广州","China",23.13,113.26,"Asia/Shanghai","zh-CN"],["深圳","China",22.55,114.06,"Asia/Shanghai","zh-CN"],
+["成都","China",30.67,104.07,"Asia/Shanghai","zh-CN"],["杭州","China",30.27,120.15,"Asia/Shanghai","zh-CN"],
+["武汉","China",30.59,114.31,"Asia/Shanghai","zh-CN"],["西安","China",34.34,108.94,"Asia/Shanghai","zh-CN"],
+["南京","China",32.06,118.80,"Asia/Shanghai","zh-CN"],["重庆","China",29.56,106.55,"Asia/Shanghai","zh-CN"],
+["天津","China",39.13,117.20,"Asia/Shanghai","zh-CN"],["苏州","China",31.30,120.58,"Asia/Shanghai","zh-CN"],
+["长沙","China",28.23,112.94,"Asia/Shanghai","zh-CN"],["郑州","China",34.75,113.63,"Asia/Shanghai","zh-CN"],
+["青岛","China",36.07,120.38,"Asia/Shanghai","zh-CN"],["大连","China",38.91,121.61,"Asia/Shanghai","zh-CN"],
+["厦门","China",24.48,118.09,"Asia/Shanghai","zh-CN"],["昆明","China",25.04,102.71,"Asia/Shanghai","zh-CN"],
+["哈尔滨","China",45.80,126.53,"Asia/Shanghai","zh-CN"],["沈阳","China",41.81,123.43,"Asia/Shanghai","zh-CN"],
+["济南","China",36.65,117.12,"Asia/Shanghai","zh-CN"],["福州","China",26.08,119.30,"Asia/Shanghai","zh-CN"],
+["合肥","China",31.82,117.23,"Asia/Shanghai","zh-CN"],["石家庄","China",38.04,114.51,"Asia/Shanghai","zh-CN"],
+["太原","China",37.87,112.55,"Asia/Shanghai","zh-CN"],["南昌","China",28.68,115.86,"Asia/Shanghai","zh-CN"],
+["贵阳","China",26.65,106.63,"Asia/Shanghai","zh-CN"],["南宁","China",22.82,108.37,"Asia/Shanghai","zh-CN"],
+["兰州","China",36.06,103.83,"Asia/Shanghai","zh-CN"],["乌鲁木齐","China",43.83,87.62,"Asia/Shanghai","zh-CN"],
+["呼和浩特","China",40.84,111.75,"Asia/Shanghai","zh-CN"],["长春","China",43.89,125.32,"Asia/Shanghai","zh-CN"],
+["香港","China",22.32,114.17,"Asia/Hong_Kong","zh-HK"],["台北","China",25.03,121.57,"Asia/Taipei","zh-TW"],
+["东京","Japan",35.68,139.69,"Asia/Tokyo","ja-JP"],["首尔","Korea",37.57,126.98,"Asia/Seoul","ko-KR"],
+["新加坡","Singapore",1.35,103.82,"Asia/Singapore","zh-CN"],["曼谷","Thailand",13.76,100.50,"Asia/Bangkok","th-TH"],
+["雅加达","Indonesia",-6.21,106.85,"Asia/Jakarta","id-ID"],["孟买","India",19.08,72.88,"Asia/Kolkata","hi-IN"],
+["迪拜","UAE",25.20,55.27,"Asia/Dubai","ar-AE"],["莫斯科","Russia",55.76,37.62,"Europe/Moscow","ru-RU"],
+["伦敦","United Kingdom",51.51,-0.13,"Europe/London","en-GB"],["巴黎","France",48.86,2.35,"Europe/Paris","fr-FR"],
+["柏林","Germany",52.52,13.41,"Europe/Berlin","de-DE"],["马德里","Spain",40.42,-3.70,"Europe/Madrid","es-ES"],
+["罗马","Italy",41.90,12.50,"Europe/Rome","it-IT"],["阿姆斯特丹","Netherlands",52.37,4.90,"Europe/Amsterdam","nl-NL"],
+["纽约","United States",40.71,-74.01,"America/New_York","en-US"],["洛杉矶","United States",34.05,-118.24,"America/Los_Angeles","en-US"],
+["旧金山","United States",37.77,-122.42,"America/Los_Angeles","en-US"],["芝加哥","United States",41.88,-87.63,"America/Chicago","en-US"],
+["多伦多","Canada",43.65,-79.38,"America/Toronto","en-CA"],["温哥华","Canada",49.28,-123.12,"America/Vancouver","en-CA"],
+["墨西哥城","Mexico",19.43,-99.13,"America/Mexico_City","es-MX"],["圣保罗","Brazil",-23.55,-46.63,"America/Sao_Paulo","pt-BR"],
+["悉尼","Australia",-33.87,151.21,"Australia/Sydney","en-AU"],["奥克兰","New Zealand",-36.85,174.76,"Pacific/Auckland","en-NZ"],
+["开罗","Egypt",30.04,31.24,"Africa/Cairo","ar-EG"],["约翰内斯堡","South Africa",-26.20,28.05,"Africa/Johannesburg","en-ZA"]
+];
+var LOC={city:"北京",country:"China",lat:39.90,lon:116.40,tz:"Asia/Shanghai",lang:"zh-CN",locked:false,enteredAt:0};
+function fmtCoords(lat,lon){
+  return Math.abs(lat).toFixed(2)+"°"+(lat>=0?"N":"S")+"  "+Math.abs(lon).toFixed(2)+"°"+(lon>=0?"E":"W");
 }
-function render(){
- const live=phase==="live";
- $("readyLive").textContent=live?"LIVE":"READY";
- $("signalLine").textContent=live?"SIGNAL LOCKED — BEIJING, CHINA":"SIGNAL READY — BEIJING, CHINA";
- $("signalZh").textContent=live?ui().locked:ui().ready;
- $("preHint").style.display=live?"none":"";
- $("liveInfo").style.display=live?"":"none";
- $("statusLabel").textContent=statusLabelText();
- $("statusLabel").style.color=EMOTION_TINT[emotion].accent;
- $("footStatus").textContent=statusLabelText();
- $("sigStatus").textContent=live?ui().locked:ui().ready;
- $("sigEmotion").textContent=ui().emo[emotion];
- $("footEmotion").textContent=ui().emotion+" · "+ui().emo[emotion];
- $("footEmotion").style.color=EMOTION_TINT[emotion].accent;
- $("stripState").textContent=live?"LIVE":ui().standby;
- $("tint").style.background="radial-gradient(ellipse 90% 70% at 50% 42%, transparent 40%, "+EMOTION_TINT[emotion].vignette+" 100%)";
- $("headline").style.filter="drop-shadow(0 0 16px "+EMOTION_TINT[emotion].glow+") drop-shadow(0 0 48px "+EMOTION_TINT[emotion].vignette+")";
- $("enterTop").textContent=!live?ui().enter:status==="off"?ui().reopen:ui().closeVoice;
- const gate=$("gate");
- gate.style.display=(gateOpen||transitioning)?"flex":"none";
- gate.classList.toggle("transitioning",transitioning);
- $("deniedView").style.display=phase==="denied"?"":"none";
- $("gateView").style.display=phase==="denied"?"none":"";
- $("enterBtn").disabled=entering;
- $("retryMic").disabled=entering;
- $("enterBtn").textContent=entering?ui().connecting:ui().enterBtn;
- $("camToggle").textContent=cameraWanted?ui().camOn:ui().camOff;
- $("camToggle").classList.toggle("on",cameraWanted);
- $("camToggle").setAttribute("aria-pressed",String(cameraWanted));
- $("recogWarn").style.display=recogSupported?"none":"";
- document.querySelectorAll("nav button").forEach(b=>{
-  const cur=b.dataset.nav===panel;
-  b.classList.toggle("cur",cur);
-  if(cur)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
- });
- let info=panel==="首页"?null:NAV_PANELS[panel];
- if(panel==="全球信号"){
-  const g=Math.max(1,presenceGlobal),r=Math.min(g,Math.max(1,presenceRegion));
-  const pct=Math.round(r/g*100);
-  info={title:ui().nav[2],body:ui().global(g,r,pct)};
- }
- $("navOverlay").style.display=info?"flex":"none";
- if(info){$("navTitle").textContent=info.title;$("navBody").style.whiteSpace="pre-line";$("navBody").textContent=info.body}
+function applyCity(c, exactLat, exactLon){
+  LOC.city=c[0]; LOC.country=c[1];
+  LOC.lat=(exactLat!=null?exactLat:c[2]); LOC.lon=(exactLon!=null?exactLon:c[3]);
+  LOC.tz=c[4]; LOC.lang=c[5]; LOC.locked=true;
+  document.getElementById("locCity").textContent=c[0]+" · "+c[1];
+  document.getElementById("locCoords").textContent=fmtCoords(LOC.lat,LOC.lon);
+  if(recog) recog.lang=LOC.lang;
+  pickVoice();
 }
-function setPhase(p){phase=p;render()}
-function setStatus(s){status=s;render()}
-function setEmotion(e,report){
- if(e===emotion)return;
- emotion=e;render();
- if(report!==false)
-  fetch("/api/emotion",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({emotion:EMOTION_LABEL[e]})}).catch(()=>{});
+function inferCityFromTimezone(){
+  var tz="";
+  try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""; }catch(e){}
+  for(var i=0;i<CITIES.length;i++) if(CITIES[i][4]===tz) return CITIES[i];
+  var lang=(navigator.language||"zh-CN").toLowerCase();
+  if(lang.indexOf("zh")===0) return CITIES[0];
+  for(var j=0;j<CITIES.length;j++) if(CITIES[j][5].toLowerCase().indexOf(lang.slice(0,2))===0) return CITIES[j];
+  return CITIES[0]; /* gentle fallback: Beijing, home of tryworld */
 }
-let subtitleToken=0,heardStarBurst=false;
-function wrapChars(el,text){
- el.textContent="";
- for(const ch of text){
-  const sp=document.createElement("span");
-  sp.className="char";sp.textContent=ch;
-  el.appendChild(sp);
- }
+function nearestCity(lat,lon){
+  var best=CITIES[0], bestD=1e18;
+  for(var i=0;i<CITIES.length;i++){
+    var dLat=(CITIES[i][2]-lat)*111;
+    var dLon=(CITIES[i][3]-lon)*111*Math.cos(lat*Math.PI/180);
+    var d=dLat*dLat+dLon*dLon;
+    if(d<bestD){ bestD=d; best=CITIES[i]; }
+  }
+  return best;
 }
-function setSubtitle(t){
- const el=$("subtitle");
- subtitleToken+=1;
- if(t)wrapChars(el,t);else el.textContent="";
- el.style.display=t?"":"none";
- el.classList.remove("fade-in");void el.offsetWidth;el.classList.add("fade-in");
+var locRequested=false;
+function requestLocation(done){
+  /* Browser geolocation, resolved against a built-in city table — nothing leaves the device. */
+  if(locRequested || !navigator.geolocation){ if(done) done(false); return; }
+  locRequested=true;
+  var finished=false;
+  var finish=function(ok){ if(finished) return; finished=true; if(done) done(ok); };
+  setTimeout(function(){ finish(false); }, 2600); /* never block the welcome */
+  try{
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var lat=pos.coords.latitude, lon=pos.coords.longitude;
+      applyCity(nearestCity(lat,lon), lat, lon);
+      if(S.entered){
+        morphToWord(LOC.city);
+        hint("信号锁定 · "+LOC.city+" · "+LOC.country);
+        ripples.push({x:CX,y:CY,t0:performance.now()});
+      }
+      finish(true);
+    }, function(){ finish(false); }, {timeout:5000, maximumAge:600000});
+  }catch(e){ finish(false); }
 }
-function setHeard(t){
- const el=$("heard");
- if(!t){el.textContent="";el.style.display="none";heardStarBurst=false;return}
- el.style.display="";
- wrapChars(el,"听到你说："+t+"…");
- /* Reached the character count mid-sentence: throw this burst now,
-    do not wait for the pause. Once per burst. */
- if(t.length>=24&&!heardStarBurst){
-  heardStarBurst=true;
-  throwTextStars(el);
- }
+applyCity(inferCityFromTimezone());
+/* Same-city stars: neighbours under the same night sky. This page has no
+   real multi-user backend, so arrivals and knock-backs are simulated and
+   labelled as such (模拟演示) — a star only appears once a simulated
+   same-city visitor "enters", one by one over time. Tapping a star knocks
+   on it: flash, light wave, a light local vibration; a simulated knock
+   comes back a few seconds later. Real presence waits for the
+   tryworld.cn backend. */
+var signalStars=[];
+for(var sIdx=0;sIdx<7;sIdx++){
+  var sAng=sIdx*2.39996+1.9, sRad=0.72+((sIdx*37)%10)/10*0.3;
+  signalStars.push({nx:Math.cos(sAng)*sRad, ny:Math.sin(sAng)*sRad*0.68,
+    ph:Math.random()*Math.PI*2, tw:0.7+Math.random()*1.1,
+    arrived:false, arriveAt:0, flashT0:-1e9, flashKind:"", sx:-9999, sy:-9999});
 }
-/* ===== text -> stars thrown into the nebula =====
-   Triggered when a spoken segment ends (the pause) or a segment hits
-   the character cap (speak() chunks long lines, see splitSpeakText),
-   and when the visitor's interim transcript reaches 24 characters.
-   Each character becomes a glowing star that arcs from its own
-   on-screen position into the nebula centre and dissolves there. */
-function nebulaCentre(){
- return{x:window.innerWidth/2,
-        y:window.innerHeight*(window.innerWidth<640?0.4:0.43)};
+var signalStarted=false, signalToastShown=false, replyTimer=null, lastKnockAt=0;
+function signalLabelUpdate(){
+  var n=0;
+  signalStars.forEach(function(gs){ if(gs.arrived) n++; });
+  var el=document.getElementById("signalText");
+  if(el) el.textContent=n?("同城星 · 已进来 "+n+" 颗"):"同城星 · 还没人进来";
 }
-function throwTextStars(el){
- if(!el||el.style.display==="none")return;
- if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
- const chars=[...el.querySelectorAll(".char:not(.launched)")]
-  .filter(sp=>sp.textContent.trim());
- if(!chars.length)return;
- const step=Math.max(1,Math.ceil(chars.length/48));
- const picked=chars.filter((_,i)=>i%step===0);
- const centre=nebulaCentre();
- picked.forEach((sp,i)=>{
-  const r=sp.getBoundingClientRect();
-  if(!r.width&&!r.height)return;
-  const star=document.createElement("span");
-  star.className="flying-star";
-  star.textContent=i%5===4?"✧":"✦";
-  star.style.left=(r.left+r.width/2)+"px";
-  star.style.top=(r.top+r.height/2)+"px";
-  star.style.fontSize=(11+Math.random()*9)+"px";
-  document.body.appendChild(star);
-  const dx=centre.x-(r.left+r.width/2),dy=centre.y-(r.top+r.height/2);
-  const arcX=dx*0.45+(Math.random()-0.5)*90;
-  const arcY=dy*0.45-70-Math.random()*70;
-  const dur=850+Math.random()*450;
-  const anim=star.animate([
-   {transform:"translate(-50%,-50%) scale(.6) rotate(0deg)",opacity:0},
-   {transform:"translate(calc(-50% + "+(dx*0.12)+"px),calc(-50% + "+(dy*0.12-26)+"px)) scale(1.25) rotate(70deg)",opacity:1,offset:0.18},
-   {transform:"translate(calc(-50% + "+arcX+"px),calc(-50% + "+arcY+"px)) scale(1) rotate(180deg)",opacity:1,offset:0.55},
-   {transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(.15) rotate(320deg)",opacity:0}
-  ],{duration:dur,delay:i*22,easing:"cubic-bezier(.3,.6,.4,1)",fill:"forwards"});
-  setTimeout(()=>sp.classList.add("launched"),i*22);
-  anim.onfinish=()=>star.remove();
-  setTimeout(()=>star.remove(),dur+i*22+400);
- });
- /* The nebula catches them: a ripple as the first stars land. */
- setTimeout(()=>addRipple(1.15),780);
+var presenceId="v"+Math.random().toString(36).slice(2,10), presenceOk=false, knockSeq=0;
+function startSignalArrivals(){
+  if(signalStarted) return;
+  signalStarted=true;
+  presenceBeat();
+  setInterval(presenceBeat, 12000);
 }
-function throwSubtitleStars(){
- const el=$("subtitle"),token=subtitleToken;
- throwTextStars(el);
- setTimeout(()=>{if(subtitleToken===token)setSubtitle("")},420);
-}
-function setVoiceHint(t){const el=$("voiceHint");el.textContent=t;el.style.display=t?"":"none"}
-function setMorphLabel(t){const el=$("morphLabel");el.textContent=t?"粒子拼形 · "+t:"";el.style.display=t?"":"none"}
-function addRipple(strength){
- ripples.push({born:performance.now(),strength:strength||1});
- if(ripples.length>6)ripples.shift();
-}
-for(const navId of["navDesk","navMob"]){
- const nav=$(navId);
- for(const item of NAV_ITEMS){
-  const b=document.createElement("button");
-  b.type="button";b.textContent=item;b.dataset.nav=item;
-  b.onclick=()=>{panel=item;addRipple(0.9);render()};
-  nav.appendChild(b);
- }
-}
-$("navClose").onclick=()=>{panel="首页";render()};
-$("gateClose").onclick=()=>{gateOpen=false;render()};
-
-/* ===== particles morph into a mentioned thing (6.5s) ===== */
-function morphInto(thing){
- const label=thing.trim().slice(0,6);
- if(!label)return;
- const glyph=THING_SYMBOLS[label.toLowerCase()]||label;
- const off=document.createElement("canvas");
- off.width=360;off.height=240;
- const octx=off.getContext("2d");
- if(!octx)return;
- octx.fillStyle="#fff";octx.textAlign="center";octx.textBaseline="middle";
- const size=glyph.length<=1?200:glyph.length===2?150:110;
- octx.font='700 '+size+'px "Songti SC","Noto Serif SC",Georgia,serif';
- octx.fillText(glyph,off.width/2,off.height/2+6);
- const data=octx.getImageData(0,0,off.width,off.height).data;
- const targets=[];
- for(let y=0;y<off.height;y+=3)for(let x=0;x<off.width;x+=3)
-  if(data[(y*off.width+x)*4+3]>120)
-   targets.push({x:(x/off.width-0.5)*2,y:(y/off.height-0.5)*2});
- if(targets.length<40)return;
- for(let i=targets.length-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1)),a=targets[i];targets[i]=targets[j];targets[j]=a;
- }
- morph={targets:targets.slice(0,2600),start:performance.now(),dur:6500};
- setMorphLabel(label);
- setTimeout(()=>{if($("morphLabel").textContent==="粒子拼形 · "+label)setMorphLabel("")},6500);
-}
-
-/* ===== nebula + voiceprint rendering (lightweight 2D canvas) ===== */
-(function initCanvas(){
- const canvas=$("scene"),ctx=canvas.getContext("2d");
- if(!ctx)return;
- const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- let w=0,h=0,particles=[],stars=[];
- const resize=()=>{
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);
-  w=window.innerWidth;h=window.innerHeight;
-  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-  canvas.style.width=w+"px";canvas.style.height=h+"px";
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  const count=w<640?1500:3000;
-  particles=Array.from({length:count},()=>{
-   const spread=(Math.random()+Math.random()+Math.random())/3;
-   return{angle:Math.random()*Math.PI*2,radius:0.3+spread*1.0,
-    speed:0.0002+Math.random()*0.00055,size:Math.random()*1.35+0.35,
-    mix:Math.random(),phase:Math.random()*Math.PI*2};
+function presenceBeat(){
+  fetch("/api/presence",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({id:presenceId,region:LOC.city,knockSeq:knockSeq})})
+  .then(function(r){ if(!r.ok) throw new Error("presence"); return r.json(); })
+  .then(function(d){
+    presenceOk=true;
+    var others=Math.max(0,(d.regionCount||1)-1);
+    var want=Math.min(signalStars.length,others);
+    var now=performance.now(), arrived=0;
+    signalStars.forEach(function(gs,i){
+      if(gs.arrived) arrived++;
+      else if(i<want){ gs.arriveAt=now+600+i*900; }
+    });
+    if(d.knocks&&d.knocks>0){
+      var pool=signalStars.filter(function(s){return s.arrived;});
+      if(pool.length){ knockStar(pool[(Math.random()*pool.length)|0],"reply");
+        vibrateLight([25,60,25]); knockToast("同城有人敲了敲你"); }
+    }
+    var m=document.getElementById("signalMode"); if(m) m.textContent="同城信号 · 实时";
+  })
+  .catch(function(){
+    if(presenceOk) return;
+    /* no backend (preview): simulated arrivals, labelled as such */
+    var m=document.getElementById("signalMode"); if(m) m.textContent="模拟演示";
+    var at=performance.now()+1800;
+    signalStars.forEach(function(gs){ if(!gs.arrived&&!gs.arriveAt){ gs.arriveAt=at; at+=4200+Math.random()*3800; } });
   });
-  stars=Array.from({length:w<640?90:160},()=>({
-   x:Math.random(),y:Math.random(),r:Math.random()*1.3+0.3,phase:Math.random()*Math.PI*2}));
-  const strip=$("strip"),rect=strip.getBoundingClientRect();
-  strip.width=Math.round(rect.width*dpr);strip.height=Math.round(rect.height*dpr);
- };
- resize();
- window.addEventListener("resize",resize);
- const cur={bg:[...PALETTES.calm.bg],a:[...PALETTES.calm.a],b:[...PALETTES.calm.b],c:[...PALETTES.calm.c]};
- const mixColor=p=>{
-  const t=p.mix,from=t<0.5?cur.a:cur.b,to=t<0.5?cur.b:cur.c,k=t<0.5?t*2:(t-0.5)*2;
-  return[lerp(from[0],to[0],k),lerp(from[1],to[1],k),lerp(from[2],to[2],k)];
- };
- let lastAnalysis=0,wasVoiced=false;
- const analyseAudio=now=>{
-  if(!analyser||now-lastAnalysis<90)return;
-  lastAnalysis=now;
-  const time=new Uint8Array(analyser.fftSize);
-  analyser.getByteTimeDomainData(time);
-  let sum=0,crossings=0;
-  for(let i=0;i<time.length;i++){
-   const v=(time[i]-128)/128;sum+=v*v;
-   if(i>0&&(time[i-1]-128)*(time[i]-128)<0)crossings++;
+}
+var toastTimer=null;
+function knockToast(msg){
+  var el=document.getElementById("knockToast");
+  if(!el) return;
+  el.textContent=msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove("show"); },3400);
+}
+function vibrateLight(pattern){
+  try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+}
+function knockStar(gs,kind){
+  gs.flashT0=performance.now(); gs.flashKind=kind;
+  if(typeof ripples!=="undefined") ripples.push({x:gs.sx,y:gs.sy,t0:performance.now()});
+}
+function tapSignalStar(gs){
+  var now=performance.now();
+  if(now-lastKnockAt<1200) return;
+  lastKnockAt=now;
+  knockStar(gs,"knock");
+  vibrateLight(30);
+  if(presenceOk){
+    knockSeq++;
+    knockToast("你敲了敲同城的一颗星");
+    presenceBeat();
+    return;
   }
-  const rms=Math.sqrt(sum/time.length);
-  const freq=new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(freq);
-  freqData=freq;
-  let weighted=0,total=0;
-  for(let i=0;i<freq.length;i++){weighted+=i*freq[i];total+=freq[i]}
-  const centroid=total>0?weighted/total/freq.length:0;
-  const voiced=rms>0.011&&!speaking;
-  level=lerp(level,clamp01(rms*6),0.35);
-  if(voiced&&!wasVoiced)addRipple(0.8);
-  wasVoiced=voiced;
-  /* Voice-activity fallback: spoke but no words transcribed -> still reply
-     to voice + emotion instead of staying silent. */
-  if(phase==="live"&&!busy&&!speaking&&status!=="off"&&now-lastSpeakEnd>700){
-   if(voiced){voicedMs+=90;lastVoicedAt=now}
-   else if(!recFallbackActive&&voicedMs>650&&now-lastVoicedAt>2100&&now-lastSubmitAt>4000&&!interim){
-    voicedMs=0;handleUtterance("__VOICE_ONLY__");
-   }
-  }else if(!voiced&&now-lastVoicedAt>6000)voicedMs=0;
-  const f=features;
-  if(voiced){
-   const acc=profileAcc;
-   acc.n+=1;
-   acc.energy+=clamp01(rms*7);
-   acc.centroid+=clamp01(centroid*3.2);
-   acc.zcr+=crossings/time.length;
-   const third=Math.floor(freq.length/3);
-   let lo=0,mi=0,hi=0;
-   for(let i=0;i<freq.length;i++){
-    if(i<third)lo+=freq[i];else if(i<third*2)mi+=freq[i];else hi+=freq[i];
-   }
-   const bandTotal=lo+mi+hi||1;
-   acc.low+=lo/bandTotal;acc.mid+=mi/bandTotal;acc.high+=hi/bandTotal;
-   const feats=()=>[acc.energy/acc.n,acc.centroid/acc.n,acc.zcr/acc.n*8,
-    acc.low/acc.n,acc.mid/acc.n,acc.high/acc.n];
-   if(acc.n===40&&storedProfile){
-    const c=feats();let dist=0;
-    for(let i=0;i<c.length;i++)dist+=Math.pow(c[i]-(storedProfile[i]||0),2);
-    voiceprintMatch=Math.sqrt(dist)<0.42?"matched":"new";
-   }
-   if(acc.n%60===0)saveProfile({features:feats(),lastEmotion:emotion,updatedAt:Date.now()});
-   const prevEnergy=f.energy;
-   f.energy=lerp(f.energy,clamp01(rms*7),0.25);
-   f.centroid=lerp(f.centroid,clamp01(centroid*3.2),0.25);
-   f.variability=lerp(f.variability,clamp01(Math.abs(f.energy-prevEnergy)*6+crossings/time.length),0.2);
-   f.lastVoice=now;f.samples+=1;
-   if(f.samples>6&&now-emotionShownAt>900){
-    let next="calm";
-    if(f.energy>0.62&&f.centroid>0.62)next="tense";
-    else if(f.energy>0.55&&f.variability>0.32)next="excited";
-    else if(f.energy>0.34&&f.centroid>0.34)next="happy";
-    else if(f.energy<0.2&&f.centroid<0.3)next="sad";
-    setEmotion(next);
-    emotionShownAt=now;
-   }
-  }else if(now-f.lastVoice>9000&&emotion!=="calm"){
-   setEmotion("calm");f.samples=0;
+  knockToast("你敲了敲同城的一颗星 · 模拟");
+  /* the simulated neighbour knocks back a few seconds later */
+  clearTimeout(replyTimer);
+  replyTimer=setTimeout(function(){
+    if(!S.entered) return;
+    var pool=signalStars.filter(function(s){ return s.arrived && s!==gs; });
+    if(!pool.length) pool=signalStars.filter(function(s){ return s.arrived; });
+    if(!pool.length) return;
+    var back=pool[(Math.random()*pool.length)|0];
+    knockStar(back,"reply");
+    vibrateLight([25,60,25]);
+    knockToast("同城有人敲了敲你 · 模拟回敲");
+  },2800+Math.random()*2700);
+}
+/* local time + time together, bottom right */
+function tickClocks(){
+  try{
+    document.getElementById("localTime").textContent=
+      new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false,timeZone:LOC.tz}).format(new Date());
+  }catch(e){}
+  if(LOC.enteredAt){
+    var sec=Math.floor((Date.now()-LOC.enteredAt)/1000);
+    var mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
+    document.getElementById("sessionTime").textContent=mm+":"+ss;
   }
- };
- const drawStrip=now=>{
-  const strip=$("strip"),sctx=strip.getContext("2d");
-  if(!sctx)return;
-  const sw=strip.width,sh=strip.height;
-  sctx.clearRect(0,0,sw,sh);
-  const bars=Math.max(48,Math.floor(sw/7)),freq=freqData,[r,g,b]=cur.a;
-  for(let i=0;i<bars;i++){
-   let v;
-   if(freq&&(listening||speaking)){
-    const idx=Math.floor(Math.pow(i/bars,1.6)*freq.length*0.72);
-    v=freq[idx]/255;
-    if(speaking)v=Math.max(v,0.25+0.45*Math.abs(Math.sin(now/160+i*0.55)));
-   }else v=0.08+0.07*Math.abs(Math.sin(now/900+i*0.4));
-   const bh=Math.max(2,v*sh*0.92),x=(i/bars)*sw,bw=Math.max(1.5,sw/bars-2.5);
-   sctx.fillStyle="rgba("+(r|0)+","+(g|0)+","+(b|0)+","+(0.35+v*0.65)+")";
-   sctx.beginPath();
-   if(sctx.roundRect)sctx.roundRect(x,(sh-bh)/2,bw,bh,bw/2);else sctx.rect(x,(sh-bh)/2,bw,bh);
-   sctx.fill();
+}
+setInterval(tickClocks,1000); tickClocks();
+var GREETINGS={
+  zh:function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。我是试世界，一颗会听你说话的星球。在开始之前，告诉我你的名字，好吗？"; },
+  en:function(c){ return "Signal locked. Welcome to my world. I am Tryworld, a planet that listens. Before we begin, tell me your name."; },
+  ja:function(){ return "ようこそ、私の世界へ。私は試世界、あなたの声を聞く星です。まず、お名前を教えてください。"; },
+  ko:function(){ return "내 세계에 오신 것을 환영합니다. 저는 당신의 목소리를 듣는 행성, 시세계입니다. 먼저 이름을 알려주세요."; },
+  fr:function(){ return "Bienvenue dans mon monde. Je suis Tryworld, une planète qui écoute. D'abord, dis-moi ton nom."; },
+  de:function(){ return "Willkommen in meiner Welt. Ich bin Tryworld, ein Planet, der zuhört. Sag mir zuerst deinen Namen."; },
+  es:function(){ return "Bienvenido a mi mundo. Soy Tryworld, un planeta que escucha. Primero, dime tu nombre."; }
+};
+function welcomeText(){
+  var g=GREETINGS[LOC.lang.slice(0,2)]||GREETINGS.en;
+  return g(LOC.city);
+}
+
+
+/* ---------------- constellations: tonight's real sky, approximately ----------------
+   Bright-star positions (RA hours / Dec degrees, J2000). Alt-az is computed from
+   the locked city's latitude/longitude and the current time, so which
+   constellations are up — and in which direction — follows the real sky.
+   It is an approximation: no refraction, precession or magnetic declination. */
+var CONSTELLATIONS=[
+ {name:"北斗七星", sub:"大熊座", stars:[[11.062,61.75],[11.031,56.38],[11.897,53.69],[12.257,57.03],[12.900,55.96],[13.399,54.93],[13.792,49.31]],
+  lines:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]]},
+ {name:"猎户座", sub:"冬季的猎人", stars:[[5.919,7.41],[5.418,6.35],[5.679,-1.94],[5.604,-1.20],[5.533,-0.30],[5.796,-9.67],[5.242,-8.20]],
+  lines:[[0,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6],[5,6]]},
+ {name:"仙后座", sub:"北天的 W", stars:[[0.153,59.15],[0.675,56.54],[0.945,60.72],[1.430,60.24],[1.907,63.67]],
+  lines:[[0,1],[1,2],[2,3],[3,4]]},
+ {name:"天鹅座", sub:"夏夜的十字", stars:[[20.690,45.28],[20.371,40.26],[19.512,27.96],[20.770,33.97],[19.749,45.13]],
+  lines:[[0,1],[1,2],[3,1],[1,4]]},
+ {name:"天琴座", sub:"织女星", stars:[[18.616,38.78],[18.746,37.61],[18.835,33.36],[18.982,32.69],[18.738,39.61]],
+  lines:[[0,4],[0,1],[1,2],[2,3],[3,1]]},
+ {name:"天蝎座", sub:"夏夜的心", stars:[[15.981,-22.62],[16.090,-19.81],[16.490,-26.43],[16.598,-34.29],[16.836,-34.29],[17.202,-37.30],[17.560,-37.10]],
+  lines:[[0,1],[0,2],[2,3],[3,4],[4,5],[5,6]]},
+ {name:"狮子座", sub:"春夜的镰刀", stars:[[10.139,11.97],[10.122,16.76],[10.333,19.84],[9.764,23.77],[11.235,20.52],[11.237,15.43],[11.817,14.57]],
+  lines:[[0,1],[1,2],[2,3],[2,4],[4,5],[5,6],[6,4],[5,0]]},
+ {name:"双子座", sub:"北河二与北河三", stars:[[7.577,31.89],[7.755,28.03],[6.629,16.40],[7.333,21.98],[6.732,25.13],[6.755,12.90]],
+  lines:[[0,1],[0,4],[4,2],[1,3],[3,5],[3,2]]},
+ {name:"金牛座", sub:"毕宿五与昴星团的方向", stars:[[4.599,16.51],[5.438,28.61],[4.329,15.87],[4.382,17.54],[5.627,21.14],[3.783,24.12]],
+  lines:[[2,0],[3,0],[0,1],[0,4],[3,5]]}
+];
+function norm180(d){ d=((d+180)%360+360)%360-180; return d; }
+function norm360(d){ return ((d%360)+360)%360; }
+function lstDeg(now){
+  var jd=now/86400000+2440587.5;
+  var gmst=280.46061837+360.98564736629*(jd-2451545.0);
+  return norm360(gmst+LOC.lon);
+}
+function altAz(raH,decD,lst){
+  var ha=norm180(lst-raH*15)*Math.PI/180;
+  var dec=decD*Math.PI/180, lat=LOC.lat*Math.PI/180;
+  var alt=Math.asin(Math.sin(dec)*Math.sin(lat)+Math.cos(dec)*Math.cos(lat)*Math.cos(ha));
+  var az=Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat));
+  return {alt:alt*180/Math.PI, az:norm360(az*180/Math.PI+180)};
+}
+var skyCache=[], skyCacheAt=0, activeConst=null, nearestConst=null;
+/* per-constellation emphasis, eased so one constellation can hand the
+   foreground to the next without a pop */
+var constEmph={};
+function updateSky(now){
+  if(now-skyCacheAt<900 && skyCache.length) return;
+  skyCacheAt=now;
+  var lst=lstDeg(Date.now());
+  skyCache=CONSTELLATIONS.map(function(c){
+    var pts=c.stars.map(function(st){ return altAz(st[0],st[1],lst); });
+    var altSum=0, sx=0, sy=0;
+    pts.forEach(function(p){ altSum+=p.alt; sx+=Math.cos(p.az*Math.PI/180); sy+=Math.sin(p.az*Math.PI/180); });
+    return {name:c.name, sub:c.sub, lines:c.lines, pts:pts,
+      cAlt:altSum/pts.length, cAz:norm360(Math.atan2(sy,sx)*180/Math.PI)};
+  });
+}
+function angDist(az1,alt1,az2,alt2){
+  var dAz=norm180(az1-az2)*Math.cos(alt2*Math.PI/180), dAlt=alt1-alt2;
+  return Math.sqrt(dAz*dAz+dAlt*dAlt);
+}
+var DIRS=["北","东北","东","东南","南","西南","西","西北"];
+function dirName(az){ return DIRS[Math.round(norm360(az)/45)%8]; }
+function refreshConstellationFocus(){
+  activeConst=null; nearestConst=null;
+  var bestA=1e9, bestN=1e9;
+  skyCache.forEach(function(c){
+    if(c.cAlt<-2) return;
+    var d=angDist(c.cAz,c.cAlt,S.viewAz,S.viewAlt);
+    if(d<bestN){ bestN=d; nearestConst=c; }
+    if(d<30 && d<bestA){ bestA=d; activeConst=c; }
+  });
+  return bestN;
+}
+function skyDescription(){
+  updateSky(performance.now()); refreshConstellationFocus();
+  if(activeConst)
+    return "你正对着"+activeConst.name+"，在"+dirName(activeConst.cAz)+"方，高度大约"+Math.round(activeConst.cAlt)+"度。慢慢转动手机，它会跟着你亮。";
+  if(nearestConst)
+    return "离你朝向最近的是"+nearestConst.name+"，在"+dirName(nearestConst.cAz)+"方，高度大约"+Math.round(nearestConst.cAlt)+"度。朝那边转过去，它就会亮起来。";
+  return "现在这片天上，亮的星座都沉到地平线下了。等天再黑一点，或者换个时辰再抬头看。";
+}
+function aimAtHighestConstellation(){
+  updateSky(performance.now());
+  var best=null;
+  skyCache.forEach(function(c){ if(!best||c.cAlt>best.cAlt) best=c; });
+  if(best && best.cAlt>-5){
+    S.viewAzT=best.cAz; S.viewAltT=Math.max(12,Math.min(72,best.cAlt));
+    S.viewAz=S.viewAzT; S.viewAlt=S.viewAltT;
   }
- };
- const frame=now=>{
-  requestAnimationFrame(frame);
-  if(document.hidden)return;
-  analyseAudio(now);
-  const target=PALETTES[emotion];
-  for(const key of Object.keys(cur))
-   for(let i=0;i<3;i++)cur[key][i]=lerp(cur[key][i],target[key][i],0.012);
-  ctx.fillStyle="rgb("+(cur.bg[0]|0)+","+(cur.bg[1]|0)+","+(cur.bg[2]|0)+")";
-  ctx.fillRect(0,0,w,h);
-  const cx=w/2,cy=h*(w<640?0.4:0.43);
-  const rx=Math.min(w*(w<640?0.54:0.44),680),ry=rx*0.5;
-  const ar=cur.a[0],ag=cur.a[1],ab=cur.a[2];
-  const cloud=(x,y,r,rgb,alpha)=>{
-   const g=ctx.createRadialGradient(x,y,0,x,y,r);
-   g.addColorStop(0,"rgba("+(rgb[0]|0)+","+(rgb[1]|0)+","+(rgb[2]|0)+","+alpha+")");
-   g.addColorStop(1,"rgba(0,0,0,0)");
-   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+}
+/* phone orientation: compass heading + how high the phone is lifted.
+   iOS needs a tap to grant it; Android usually just starts sending. */
+function onOrientation(ev){
+  var heading=null;
+  if(typeof ev.webkitCompassHeading==="number" && !isNaN(ev.webkitCompassHeading)){
+    heading=ev.webkitCompassHeading;
+  }else if(typeof ev.alpha==="number" && ev.alpha!==null){
+    heading=norm360(360-ev.alpha);
+  }
+  if(heading===null || typeof ev.beta!=="number" || ev.beta===null) return;
+  S.orientSeen=true; S.orientOn=true; S.viewTouched=true;
+  S.viewAzT=heading;
+  S.viewAltT=Math.max(-12,Math.min(88,ev.beta-90));
+  var btn=document.getElementById("compassBtn");
+  if(btn){ btn.classList.add("on"); btn.classList.remove("invite"); }
+}
+var orientListening=false;
+function enableOrientation(){
+  var DOE=window.DeviceOrientationEvent;
+  if(!DOE){
+    hint("这台设备没有朝向传感器，拖动星云也能看星座");
+    return;
+  }
+  function listen(){
+    if(orientListening) return;
+    orientListening=true;
+    window.addEventListener("deviceorientationabsolute",onOrientation,true);
+    window.addEventListener("deviceorientation",onOrientation,true);
+    hint("抬起手机，慢慢转——对准星座，它会来到你面前，星云退到后面");
+    setTimeout(function(){
+      if(!S.orientSeen) hint("还没读到朝向，拖动星云也能看星座");
+    },2600);
+  }
+  if(typeof DOE.requestPermission==="function"){
+    DOE.requestPermission().then(function(res){
+      if(res==="granted") listen();
+      else hint("没拿到朝向权限，拖动星云也能看星座");
+    }).catch(function(){ hint("没拿到朝向权限，拖动星云也能看星座"); });
+  }else listen();
+}
+
+/* ---------------- particles ---------------- */
+var isMobile = Math.min(W,H) < 640;
+var N = reduced ? 1400 : (isMobile ? 3000 : 5600);
+var parts = [];
+function gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)/1.5; }
+for(var i=0;i<N;i++){
+  var disc = Math.random() < 0.58;
+  var r = Math.pow(Math.random(), 0.62);
+  var a = Math.random()*Math.PI*2;
+  var y, rr;
+  if(disc){
+    rr = 0.12 + r*0.95;
+    a += rr*2.35;                       // spiral arms
+    y = gauss()*0.16*(1.15-rr);
+  }else{
+    var u = Math.random()*2-1, th = Math.random()*Math.PI*2, s = Math.sqrt(1-u*u);
+    rr = 0.55 + Math.random()*0.55;
+    a = th; y = u*rr*0.82;
+    parts.push({disc:false, rr:rr, a:a, y:y, x0:s*Math.cos(th)*rr, z0:s*Math.sin(th)*rr,
+      sp:(0.5+Math.random())*0.05, ph:Math.random()*Math.PI*2,
+      sz:0.6+Math.random()*1.5, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
+      mx:0,my:0,hasMorph:false});
+    continue;
+  }
+  parts.push({disc:true, rr:rr, a:a, y:y, x0:0,z0:0,
+    sp:(0.35+Math.random()*0.8)*0.07/(0.35+rr), ph:Math.random()*Math.PI*2,
+    sz:0.55+Math.random()*1.6, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
+    mx:0,my:0,hasMorph:false});
+}
+/* background stars */
+var bgStars = [];
+for(var j=0;j<260;j++) bgStars.push({x:Math.random(),y:Math.random(),r:Math.random()*0.95+0.25,
+  ph:Math.random()*Math.PI*2, tw:0.4+Math.random()*1.4, depth:0.3+Math.random()*0.7});
+
+/* palette sprites, regenerated when warmth bucket changes */
+var sprites = [], spriteWarmth = -1;
+function lerp(a,b,t){ return a+(b-a)*t; }
+function mixc(c1,c2,t){ return [lerp(c1[0],c2[0],t)|0, lerp(c1[1],c2[1],t)|0, lerp(c1[2],c2[2],t)|0]; }
+function buildSprites(warmth){
+  sprites = [];
+  var coolA=[120,170,255], coolB=[150,120,255], coolC=[140,240,255];
+  var warmA=[255,190,130], warmB=[255,150,180], warmC=[255,230,180];
+  for(var b=0;b<32;b++){
+    var t = b/31;
+    var base = t<0.5 ? mixc(coolA,coolB,t*2) : mixc(coolB,coolC,(t-0.5)*2);
+    var warm = t<0.5 ? mixc(warmA,warmB,t*2) : mixc(warmB,warmC,(t-0.5)*2);
+    var c = mixc(base,warm,warmth);
+    var cv = document.createElement("canvas"); cv.width=cv.height=32;
+    var g = cv.getContext("2d");
+    var grad = g.createRadialGradient(16,16,0,16,16,16);
+    grad.addColorStop(0,"rgba(255,255,255,0.72)");
+    grad.addColorStop(0.25,"rgba("+c[0]+","+c[1]+","+c[2]+",0.72)");
+    grad.addColorStop(0.6,"rgba("+c[0]+","+c[1]+","+c[2]+",0.22)");
+    grad.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
+    g.fillStyle = grad; g.fillRect(0,0,32,32);
+    sprites.push(cv);
+  }
+  spriteWarmth = warmth;
+}
+buildSprites(S.warmth);
+
+/* ---------------- memory stars ---------------- */
+var memoryStars = [], flights = [];
+function addMemoryStar(text, who){
+  var idx = memoryStars.length;
+  var ang = idx*2.39996 + 0.7;                       // golden angle
+  var rad = 0.46 + Math.min(idx*0.038, 0.36);
+  var star = { text:text, who:who, nx:Math.cos(ang)*rad, ny:Math.sin(ang)*rad*0.72,
+               born:performance.now(), ph:Math.random()*Math.PI*2, warm:S.warmth };
+  memoryStars.push(star);
+  flights.push({star:star, t0:performance.now(), dur:1500});
+  starCountEl.textContent = "已留下 " + memoryStars.length + " 颗星";
+}
+function starXY(st){
+  return [CX + st.nx*Math.min(W,H)*0.54 + S.parX*14*st.nx,
+          CY + st.ny*Math.min(W,H)*0.54 + S.parY*10*st.ny];
+}
+
+/* ---------------- shape morph (particles spell a word) ---------------- */
+function morphToWord(word){
+  var cv = document.createElement("canvas"); cv.width=420; cv.height=210;
+  var g = cv.getContext("2d");
+  g.fillStyle="#fff"; g.textAlign="center"; g.textBaseline="middle";
+  var size = word.length<=1?150:(word.length===2?128:96);
+  g.font = "600 "+size+"px 'Noto Serif SC',serif";
+  g.fillText(word,210,108);
+  var data;
+  try{ data = g.getImageData(0,0,420,210).data; }catch(e){ return; }
+  var pts=[];
+  for(var y=0;y<210;y+=3) for(var x=0;x<420;x+=3){
+    if(data[(y*420+x)*4+3] > 120) pts.push([(x-210)/210,(y-105)/210]);
+  }
+  if(!pts.length) return;
+  var count = Math.min(parts.length, Math.max(900, pts.length*2));
+  for(var i=0;i<parts.length;i++){
+    if(i<count){
+      var p = pts[(Math.random()*pts.length)|0];
+      parts[i].mx = p[0]*1.15 + gauss()*0.012;
+      parts[i].my = p[1]*1.15 + gauss()*0.012;
+      parts[i].hasMorph = true;
+    } else parts[i].hasMorph = false;
+  }
+  /* shuffle assignment so morph gathers from everywhere */
+  parts.sort(function(){ return Math.random()-0.5; });
+  S.morphT = 1; S.morphHoldUntil = performance.now()+3400;
+}
+
+/* ---------------- audio: mic analysis + ambient pad ---------------- */
+var audioCtx=null, analyser=null, micStream=null, freqData=null, timeData=null, padGain=null;
+function initAudio(){
+  if(audioCtx) { if(audioCtx.state==="suspended") audioCtx.resume(); return; }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return;
+  audioCtx = new AC();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.72;
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  timeData = new Uint8Array(analyser.fftSize);
+  /* soft generative pad: C add9, very low */
+  padGain = audioCtx.createGain(); padGain.gain.value = 0;
+  var filter = audioCtx.createBiquadFilter(); filter.type="lowpass"; filter.frequency.value=720;
+  padGain.connect(filter); filter.connect(audioCtx.destination);
+  [130.81,196.00,293.66,329.63].forEach(function(f,i){
+    var o = audioCtx.createOscillator(); o.type = i<2?"sine":"triangle"; o.frequency.value=f;
+    var og = audioCtx.createGain(); og.gain.value = i<2?0.5:0.16;
+    var lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.05+i*0.023;
+    var lg = audioCtx.createGain(); lg.gain.value = 0.1;
+    lfo.connect(lg); lg.connect(og.gain);
+    o.connect(og); og.connect(padGain); o.start(); lfo.start();
+  });
+  padGain.gain.linearRampToValueAtTime(S.sound?0.016:0, audioCtx.currentTime+3);
+}
+function readMic(){
+  if(!analyser || !micStream) return false;
+  analyser.getByteTimeDomainData(timeData);
+  analyser.getByteFrequencyData(freqData);
+  var sum=0;
+  for(var i=0;i<timeData.length;i++){ var v=(timeData[i]-128)/128; sum+=v*v; }
+  var rms = Math.sqrt(sum/timeData.length);
+  S.level = Math.min(1, rms*4.2);
+  function band(a,b){ var s=0; for(var k=a;k<b;k++) s+=freqData[k]; return s/((b-a)*255); }
+  S.bass = band(2,14); S.mid = band(14,90); S.high = band(90,260);
+  var num=0, den=0;
+  for(var k2=2;k2<300;k2++){ num+=k2*freqData[k2]; den+=freqData[k2]; }
+  if(den>0) S.centroid = Math.min(1,(num/den)/160);
+  return true;
+}
+
+/* ---------------- speech out ---------------- */
+var synth = window.speechSynthesis || null, zhVoice=null;
+function pickVoice(){
+  if(!synth) return;
+  var vs = synth.getVoices();
+  var pref = (typeof LOC!=="undefined" ? LOC.lang.slice(0,2) : "zh");
+  zhVoice = vs.filter(function(v){return v.lang.toLowerCase().indexOf(pref)===0 || (pref==="zh" && /cmn/i.test(v.lang));})
+    .sort(function(a,b){ return (/female|xiaoxiao|ting|mei|yao/i.test(b.name)?1:0)-(/female|xiaoxiao|ting|mei|yao/i.test(a.name)?1:0); })[0] || vs[0] || null;
+}
+if(synth){ pickVoice(); synth.onvoiceschanged = pickVoice; }
+
+var ttsAudio=null;
+function speak(text, done){
+  showCaption(text, "nebula");
+  setMode("speaking","星云在说话");
+  S.speaking = true; stopListening();
+  var finished=false;
+  function finish(){ if(finished) return; finished=true; S.speaking=false; if(done) done(); }
+  if(!S.sound){ setTimeout(finish, Math.max(1600, text.length*190)); return; }
+  /* backend voice first (BreezeBlue on tryworld.cn), browser voice fallback */
+  fetch("/api/tts",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({text:text.slice(0,240),language:LOC.lang})})
+  .then(function(r){ if(!r.ok) throw new Error("tts "+r.status); return r.blob(); })
+  .then(function(blob){
+    if(finished) return;
+    var url=URL.createObjectURL(blob);
+    ttsAudio=new Audio(url);
+    ttsAudio.onended=function(){ URL.revokeObjectURL(url); finish(); };
+    ttsAudio.onerror=function(){ URL.revokeObjectURL(url); speakBrowser(text,finish); };
+    var p=ttsAudio.play();
+    if(p&&p.catch) p.catch(function(){ speakBrowser(text,finish); });
+    setTimeout(finish, Math.max(9000, text.length*650));
+  })
+  .catch(function(){ speakBrowser(text,finish); });
+}
+function speakBrowser(text, finish){
+  if(!synth){ setTimeout(finish, Math.max(1600, text.length*190)); return; }
+  try{
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang=LOC.lang; if(zhVoice) u.voice=zhVoice;
+    u.rate=0.92; u.pitch=1.06; u.volume=1;
+    u.onend=finish; u.onerror=finish;
+    synth.speak(u);
+    setTimeout(finish, Math.max(4000, text.length*420)); /* safety */
+  }catch(e){ setTimeout(finish, 1800); }
+}
+
+/* ---------------- speech in ---------------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var recog=null, recogWanted=false;
+var recActive=false, recorder2=null, recChunks2=[], recOnset=0, recLastVoice=0, recStartAt=0, recTimer2=null, recUploading=false;
+function recMime2(){ var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+  for(var i=0;i<c.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
+function startRecorder(){
+  if(recActive||!micStream||!window.MediaRecorder||S.speaking||S.demo) return false;
+  try{ var mime=recMime2(); recorder2=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined); }
+  catch(e){ return false; }
+  recChunks2=[]; recOnset=0; recStartAt=Date.now(); recActive=true;
+  recorder2.ondataavailable=function(e){ if(e.data&&e.data.size) recChunks2.push(e.data); };
+  recorder2.onstop=function(){
+    var chunks=recChunks2; recChunks2=[]; recActive=false;
+    if(recOnset&&chunks.length&&!recUploading){
+      uploadRec(new Blob(chunks,{type:recorder2.mimeType||"audio/webm"}));
+    } else if(S.entered&&!S.demo&&!S.speaking){ startListening(); }
+    recOnset=0;
   };
-  cloud(cx-rx*0.75,cy,rx*1.05,cur.a,0.16);
-  cloud(cx+rx*0.8,cy-ry*0.2,rx*1.1,cur.b,0.18);
-  cloud(cx+rx*0.35,cy+ry*1.7,rx*0.95,[40,190,190],0.1);
-  cloud(cx,cy,rx*0.85,cur.c,0.07+(mood==="bright"?0.05:mood==="calm"?0:0.03));
-  for(const s of stars){
-   const tw=0.25+0.55*(0.5+0.5*Math.sin(now/1400+s.phase));
-   ctx.fillStyle="rgba(220,232,255,"+(tw*0.7)+")";
-   ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2);ctx.fill();
+  try{ recorder2.start(250); }catch(e){ recActive=false; return false; }
+  S.listening=true; setMode("listening","在听你说"); hint("说吧，我在听");
+  clearInterval(recTimer2);
+  recTimer2=setInterval(function(){
+    if(!recActive||S.speaking) return;
+    var now=Date.now();
+    if(S.level>0.16){ if(!recOnset) recOnset=now; recLastVoice=now; }
+    var seg=recOnset?now-recOnset:0;
+    if((recOnset&&now-recLastVoice>1300&&seg>700)||seg>20000||(!recOnset&&now-recStartAt>20000)){
+      clearInterval(recTimer2);
+      try{ recorder2.stop(); }catch(e){ recActive=false; }
+    }
+  },100);
+  return true;
+}
+function uploadRec(blob){
+  if(blob.size<3000){ if(S.entered&&!S.demo&&!S.speaking) startListening(); return; }
+  recUploading=true; setMode("thinking","星云在想");
+  fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
+    {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
+  .then(function(r){ if(!r.ok) throw new Error("stt "+r.status); return r.json(); })
+  .then(function(d){
+    recUploading=false;
+    var t=String(d.text||"").trim();
+    if(t) handleUtterance(t);
+    else if(S.entered&&!S.demo&&!S.speaking) startListening();
+  })
+  .catch(function(){
+    recUploading=false;
+    /* backend STT failed: browser recognition fallback, else keep listening */
+    if(SR&&S.entered&&!S.demo&&!S.speaking) startBrowserRecog();
+    else if(S.entered&&!S.demo&&!S.speaking) setTimeout(startListening,1500);
+  });
+}
+function startListening(){
+  if(S.demo) return;
+  if(S.speaking) return;
+  if(micStream&&window.MediaRecorder){ if(startRecorder()) return; }
+  startBrowserRecog();
+}
+function startBrowserRecog(){
+  if(S.demo) return;
+  if(!SR){ enterDemo("这个浏览器听不懂语音，我先用演示陪你看。"); return; }
+  if(S.speaking) return;
+  recogWanted = true;
+  if(!recog){
+    recog = new SR();
+    recog.lang=LOC.lang; recog.continuous=false; recog.interimResults=true;
+    recog.onresult = function(ev){
+      var interim="", final="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        if(ev.results[i].isFinal) final += ev.results[i][0].transcript;
+        else interim += ev.results[i][0].transcript;
+      }
+      if(interim) showCaption(interim,"user",true);
+      if(final.trim()){ recogWanted=false; handleUtterance(final.trim()); }
+    };
+    recog.onerror = function(ev){
+      S.listening=false;
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+        enterDemo("没拿到麦克风，我先用演示陪你看。");
+      }
+    };
+    recog.onend = function(){
+      S.listening=false;
+      if(recogWanted && S.entered && !S.speaking && !S.demo){
+        setTimeout(function(){ if(recogWanted) startListening(); }, 350);
+      }
+    };
   }
-  ripples=ripples.filter(r=>now-r.born>=0&&now-r.born<2200);
-  for(const ripple of ripples){
-   const t=Math.min(1,Math.max(0,(now-ripple.born)/2200)),rr=0.4+t*1.1;
-   ctx.strokeStyle="rgba("+(ar|0)+","+(ag|0)+","+(ab|0)+","+((1-t)*0.32*ripple.strength)+")";
-   ctx.lineWidth=1.4;
-   ctx.beginPath();ctx.ellipse(cx,cy,rx*rr,ry*rr*1.4,0,0,Math.PI*2);ctx.stroke();
+  try{ recog.start(); S.listening=true; setMode("listening","在听你说"); hint("说吧，我在听"); }
+  catch(e){ /* already running */ }
+}
+function stopListening(){
+  if(recActive){ clearInterval(recTimer2); recOnset=0;
+    try{ if(recorder2&&recorder2.state!=="inactive") recorder2.stop(); }catch(e){}
+    recActive=false; }
+  recogWanted=false;
+  if(recog && S.listening){ try{ recog.stop(); }catch(e){} }
+  S.listening=false;
+}
+
+/* ---------------- dialogue stream ----------------
+   Plain text, no bubbles: the nebula speaks from the left, you from the
+   right. Each new line rises in at the bottom and slowly pushes the
+   older lines up (FLIP), fading them by age; at most five stay. The
+   nebula's sentences enter one at a time at speaking pace, so the
+   welcome drifts up line by line. Live interim speech holds a faint
+   right-hand line that the final sentence settles into. */
+var captionToken=0, captionTimers=[], interimLine=null;
+function clearCaptionTimers(){
+  captionTimers.forEach(function(id){ clearTimeout(id); });
+  captionTimers=[];
+}
+function splitSentences(text){
+  var parts=text.match(/[^。！？!?…；;.]+[。！？!?…；;.]*/g)||[text];
+  return parts.map(function(p){ return p.trim(); }).filter(function(p){ return p.length; });
+}
+function restyleDialogue(){
+  var lines=dialogueEl.children, op=[0.95,0.58,0.36,0.2,0.1];
+  for(var i=0;i<lines.length;i++){
+    var age=lines.length-1-i;
+    lines[i].style.opacity=lines[i].classList.contains("enter")
+      ? "" : op[Math.min(age,op.length-1)];
   }
-  const lvl=speaking?0.35+0.3*Math.abs(Math.sin(now/220)):level;
-  const breath=reduced?0:0.012*Math.sin(now/2600);
-  const transT=(now-transitionStart)/2600;
-  const transK=transT>=0&&transT<1?Math.sin(transT*Math.PI):0;
-  const expand=1+breath+lvl*0.05+transK*0.85;
-  let morphK=0;
-  if(morph){
-   const mt=(now-morph.start)/morph.dur;
-   if(mt>=1)morph=null;
-   else{
-    morphK=mt<0.16?mt/0.16:mt>0.78?(1-mt)/0.22:1;
-    morphK=morphK*morphK*(3-2*morphK);
-   }
+}
+function pushLine(text, who){
+  var olds=Array.prototype.slice.call(dialogueEl.children);
+  var oldTops=olds.map(function(el){ return el.getBoundingClientRect().top; });
+  while(dialogueEl.children.length>=5) dialogueEl.removeChild(dialogueEl.firstChild);
+  var line=document.createElement("div");
+  line.className="dline "+who+" enter";
+  line.textContent=text;
+  dialogueEl.appendChild(line);
+  /* FLIP: hold the surviving lines where they were, then let them
+     glide up to their new places over a slow second */
+  olds.forEach(function(el,i){
+    if(!el.parentNode) return;
+    var dy=oldTops[i]-el.getBoundingClientRect().top;
+    if(dy){
+      el.style.transition="none";
+      el.style.transform="translateY("+dy+"px)";
+    }
+  });
+  void dialogueEl.offsetHeight;
+  olds.forEach(function(el){
+    if(!el.parentNode) return;
+    el.style.transition="";
+    el.style.transform="";
+  });
+  restyleDialogue();
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      line.classList.remove("enter");
+      restyleDialogue();
+    });
+  });
+  return line;
+}
+function showCaption(text, who, interim){
+  var token=++captionToken;
+  clearCaptionTimers();
+  if(interim){
+    if(interimLine && interimLine.parentNode){
+      interimLine.textContent=text;
+    }else{
+      interimLine=pushLine(text,"user");
+      interimLine.classList.add("interim");
+    }
+    return;
   }
-  const morphScale=Math.min(w,h)*0.36;
+  if(who==="user"){
+    if(interimLine && interimLine.parentNode){
+      interimLine.textContent=text;
+      interimLine.classList.remove("interim");
+      interimLine=null;
+      restyleDialogue();
+    }else{
+      pushLine(text,"user");
+    }
+    return;
+  }
+  if(interimLine && interimLine.parentNode) interimLine.parentNode.removeChild(interimLine);
+  interimLine=null;
+  var parts=splitSentences(text);
+  var i=0;
+  function step(){
+    if(token!==captionToken || i>=parts.length) return;
+    var part=parts[i++];
+    pushLine(part,"nebula");
+    if(i<parts.length){
+      var hold=Math.max(1700,Math.min(4600,900+part.length*150));
+      captionTimers.push(setTimeout(step,hold));
+    }
+  }
+  step();
+}
+var hintTimer=null;
+function hint(t){
+  hintEl.textContent=t||"";
+  hintEl.classList.toggle("show",!!t);
+  clearTimeout(hintTimer);
+  if(t) hintTimer=setTimeout(function(){ hintEl.classList.remove("show"); },5200);
+}
+
+/* ---------------- the mind (local, gentle) ---------------- */
+var SHAPE_WORDS=["月亮","星星","太阳","大海","海洋","山","花","猫","狗","心","家","北京","雪","雨","风","云","树","鸟","鱼","梦","光","妈妈","爸爸","朋友","夏天","冬天","春天","秋天","咖啡","书","歌"];
+function detectShape(text){
+  for(var i=0;i<SHAPE_WORDS.length;i++) if(text.indexOf(SHAPE_WORDS[i])>=0) return SHAPE_WORDS[i];
+  return null;
+}
+function feelEmotion(text){
+  var sad=/累|难过|伤心|哭|低落|孤独|寂寞|想念|想她|想他|失眠|压力|焦虑|烦|痛|委屈|撑不住|没意思/.test(text);
+  var happy=/开心|高兴|快乐|哈哈|太好了|喜欢|幸福|兴奋|成功|棒|爱/.test(text);
+  var angry=/生气|愤怒|气死|讨厌|烦死/.test(text);
+  var calm=/安静|平静|放松|舒服|晚安|睡/.test(text);
+  if(sad){ S.warmthT=0.88; S.speedT=0.55; S.densityT=1.14; return "sad"; }
+  if(happy){ S.warmthT=0.72; S.speedT=1.5; S.densityT=1.05; return "happy"; }
+  if(angry){ S.warmthT=0.3; S.speedT=0.6; S.densityT=0.92; return "angry"; }
+  if(calm){ S.warmthT=0.6; S.speedT=0.6; S.densityT=1.08; return "calm"; }
+  S.warmthT=0.5; S.speedT=1; S.densityT=1; return "neutral";
+}
+function pick(arr){ return arr[(Math.random()*arr.length)|0]; }
+function replyFor(text, emotion){
+  if(LOC.lang.indexOf("zh")!==0){
+    var enName = S.name ? S.name+", " : "";
+    if(emotion==="sad") return enName+"I hear you. No need to feel better right away — I'll warm the light and stay with you a while.";
+    if(emotion==="happy") return "I can hear the brightness in your voice. This star will shine a little brighter.";
+    if(/good ?night|bye/i.test(text)) return enName+"good night. I'll keep watch over the stars you left here.";
+    if(/thank/i.test(text)) return "You're welcome. Spoken aloud, a sentence already has somewhere to rest.";
+    return pick([
+      "I'm listening. That sentence is a star now. What else?",
+      enName+"go on. There is plenty of sky left, and it is yours.",
+      "I remember it now. What you said will keep shining here."
+    ]);
+  }
+  var name = S.name ? S.name+"，" : "";
+  if(/星座|天上|抬头|哪颗星|什么星/.test(text)) return skyDescription();
+  if(/你是谁|你叫什么/.test(text)) return "我是试世界。一颗会听你说话的星球，你说的话，会变成我身上的星。";
+  if(/晚安|睡了|拜拜|再见/.test(text)) return name+"晚安。你留下的星，我会替你看着。明天见。";
+  if(/谢谢/.test(text)) return "不用谢。能被你说出来，这句话就已经有地方放了。";
+  if(/你好|hi|hello/i.test(text)) return name+"你好。今天想把什么，留在这片星云里？";
+  if(emotion==="sad") return pick([
+    name+"听到了。先不用急着好起来，我把光调暖一点，陪你待一会儿。",
+    "嗯，这一句我收下了，放在最暖的地方。你慢慢说，我不走。",
+    name+"累的时候，就靠着星云歇一歇吧。剩下的，交给时间慢慢转。"
+  ]);
+  if(emotion==="happy") return pick([
+    "听得出来，你的声音都亮了。这一颗星，我给你留得亮一点。",
+    name+"真好。开心的话要多说，星云会跟着你一起转快一点。"
+  ]);
+  if(emotion==="angry") return "先呼吸。我把转速放慢了，你也慢一点——气话说出来，就散在星云里，不用带走。";
+  if(emotion==="calm") return "好，那就安静一会儿。你不说话的时候，星云也会陪你呼吸。";
+  if(/为什么|怎么|如何/.test(text)) return pick([
+    "这个问题，我先替你挂在星图上。有些答案，是聊着聊着自己亮起来的。",
+    name+"你觉得呢？你的直觉，往往比答案先到。"
+  ]);
+  if(/工作|加班|项目|赚钱/.test(text)) return "忙了一天，还愿意来这里说一句话。这颗星，是今天的句号。";
+  return pick([
+    "嗯，我在听。这一句，已经变成星了。还有呢？",
+    name+"说下去。星图还空着很多地方，都是留给你的。",
+    "我记下了。你刚才说的，我会一直替你亮着。",
+    "原来是这样。那这件事对你来说，最重要的是什么？"
+  ]);
+}
+function extractName(text){
+  var m = text.match(/(?:我叫|我是|叫我|名字是|名字叫)\s*([^\s，。！？,.!?]{1,6})/);
+  if(m) return m[1];
+  var clean = text.replace(/[。！？,.!?\s]/g,"");
+  if(clean.length>=1 && clean.length<=5) return clean;
+  return "";
+}
+function handleUtterance(text){
+  S.turn++;
+  showCaption(text,"user");
+  addMemoryStar(text,"user");
+  var shape = detectShape(text);
+  if(shape) setTimeout(function(){ morphToWord(shape); }, 500);
+  var emotion = feelEmotion(text);
+  setMode("thinking","星云在想");
+  hint("");
+  var thinkMs = 900 + Math.random()*700;
+  setTimeout(function(){
+    var reply;
+    if(S.stage==="askName"){
+      var nm = extractName(text);
+      if(nm){
+        S.name = nm; S.stage="chat";
+        morphToWord(nm);
+        reply = LOC.lang.indexOf("zh")===0
+          ? nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+nm+"，今天想和我说什么？"
+          : nm+". I remember your name now — it just lit up in the nebula. "+nm+", what would you like to tell me today?";
+      }else{
+        reply = LOC.lang.indexOf("zh")===0
+          ? "没听清你的名字。再告诉我一次，好吗？就说，我叫什么。"
+          : "I didn't catch your name. Tell me once more — just say, my name is…";
+      }
+    }else{
+      fetch("/api/respond",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({utterance:text,language:LOC.lang,emotion:emotion,
+          visitorName:S.name||"",history:S.history||[]})})
+      .then(function(r){ if(!r.ok) throw new Error("respond "+r.status); return r.json(); })
+      .then(function(d){
+        var reply=String(d.reply||"").trim()||replyFor(text,emotion);
+        S.history=(S.history||[]).concat([{role:"visitor",text:text},{role:"nebula",text:reply}]).slice(-8);
+        if(d.thing) setTimeout(function(){ morphToWord(String(d.thing)); },400);
+        speak(reply, function(){
+          addMemoryStar(reply,"nebula");
+          if(S.entered && !S.demo) startListening();
+        });
+      })
+      .catch(function(){
+        var reply=replyFor(text,emotion);
+        speak(reply, function(){
+          addMemoryStar(reply,"nebula");
+          if(S.entered && !S.demo) startListening();
+        });
+      });
+      return;
+    }
+    speak(reply, function(){
+      addMemoryStar(reply,"nebula");
+      if(S.entered && !S.demo) startListening();
+    });
+  }, thinkMs);
+}
+
+/* ---------------- demo ---------------- */
+var demoScript=[
+  {who:"nebula", text:"信号锁定，北京。欢迎来到我的世界。我是试世界，一颗会听你说话的星球。"},
+  {who:"nebula", text:"在开始之前，告诉我你的名字，好吗？"},
+  {who:"user",   text:"我叫小满。", name:"小满"},
+  {who:"nebula", text:"小满。好，我记住这个名字了——它刚刚在星云里亮了一下。"},
+  {who:"user",   text:"今天有点累，什么都不想做。"},
+  {who:"nebula", text:"听到了。先不用急着好起来，我把光调暖一点，陪你待一会儿。"},
+  {who:"user",   text:"我想看看月亮。"},
+  {who:"nebula", text:"好。你看，粒子正在聚成月亮的样子——说出来的东西，就会成形。"},
+  {who:"user",   text:"那就把这句话，也留在这里吧。"},
+  {who:"nebula", text:"已经留下了。你看，每一句话都是一颗星，越聊，这片星空越完整。"},
+  {who:"nebula", text:"轮到你了。点右下角的话筒，或者回到入口，亲口和我说。"}
+];
+var demoIdx=0, demoTimer=null, demoSpeakingUntil=0;
+function demoStep(){
+  if(!S.demo || !S.entered) return;
+  if(demoIdx>=demoScript.length){
+    setMode("idle","演示结束");
+    hint("点话筒，亲口和星云说话");
+    return;
+  }
+  var line = demoScript[demoIdx++];
+  if(demoIdx===1) line = {who:line.who, text:line.text.replace("北京", LOC.city)};
+  if(line.name){ S.name=line.name; morphToWord(line.name); }
+  var shape = detectShape(line.text);
+  if(shape && line.who==="user") setTimeout(function(){ morphToWord(shape); },600);
+  feelEmotion(line.text);
+  if(line.who==="user"){
+    setMode("listening","在听你说");
+    showCaption(line.text,"user");
+    demoSpeakingUntil = performance.now() + 1400 + line.text.length*130;
+    addMemoryStar(line.text,"user");
+    demoTimer=setTimeout(demoStep, 1900 + line.text.length*130);
+  }else{
+    setMode("thinking","星云在想");
+    demoTimer=setTimeout(function(){
+      speak(line.text, function(){
+        addMemoryStar(line.text,"nebula");
+        demoTimer=setTimeout(demoStep, 700);
+      });
+    }, 650);
+  }
+}
+function enterDemo(note){
+  S.demo=true; S.entered=true; document.body.classList.add("entered");
+  stopListening(); clearTimeout(demoTimer);
+  if(note) hint(note);
+  demoIdx=0;
+  setTimeout(demoStep, note?900:400);
+}
+
+/* ---------------- entry / controls ---------------- */
+function enter(){
+  S.entered=true; document.body.classList.add("entered");
+  startSignalArrivals();
+  S.entryScale=0.66;
+  LOC.enteredAt=Date.now(); tickClocks();
+  if(!S.viewTouched) aimAtHighestConstellation();
+  ripples.push({x:CX,y:CY,t0:performance.now()});
+  /* the nebula first spells your city, then lets it dissolve */
+  setTimeout(function(){ if(S.entered) morphToWord(LOC.city); }, 650);
+  initAudio();
+}
+document.getElementById("enterMic").addEventListener("click", function(){
+  enter(); S.demo=false;
+  var proceed=function(){
+    S.stage="askName";
+    /* lock the signal first (briefly), so the welcome can name your city */
+    requestLocation(function(){
+      if(!S.entered || S.demo) return;
+      speak(welcomeText(), function(){
+        if(S.entered && !S.demo) startListening();
+      });
+    });
+  };
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
+      .then(function(stream){
+        micStream=stream;
+        if(audioCtx && analyser){
+          var src=audioCtx.createMediaStreamSource(stream);
+          src.connect(analyser);
+        }
+        proceed();
+      })
+      .catch(function(){ enterDemo("没拿到麦克风，我先用演示陪你看。"); });
+  }else{
+    enterDemo("这个浏览器不支持麦克风，我先用演示陪你看。");
+  }
+});
+document.getElementById("enterDemo").addEventListener("click", function(){
+  enter(); enterDemo("");
+  requestLocation(function(){});
+});
+document.getElementById("compassBtn").addEventListener("click", function(){
+  initAudio(); enableOrientation();
+});
+document.getElementById("talkBtn").addEventListener("click", function(){
+  initAudio();
+  if(S.demo){
+    S.demo=false; clearTimeout(demoTimer);
+    if(synth) synth.cancel(); S.speaking=false;
+    S.stage = S.name ? "chat" : "askName";
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !micStream){
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+        micStream=stream;
+        if(audioCtx&&analyser) audioCtx.createMediaStreamSource(stream).connect(analyser);
+        startListening();
+      }).catch(function(){ enterDemo("没拿到麦克风，继续演示。"); });
+    }else startListening();
+  }else if(S.listening){
+    stopListening(); setMode("idle","星云在呼吸"); hint("点话筒，继续说");
+  }else{
+    if(synth) synth.cancel(); S.speaking=false;
+    startListening();
+  }
+});
+var soundBtn=document.getElementById("soundBtn");
+soundBtn.addEventListener("click", function(){
+  S.sound=!S.sound;
+  soundBtn.classList.toggle("off",!S.sound);
+  if(!S.sound && synth) synth.cancel();
+  if(padGain && audioCtx) padGain.gain.linearRampToValueAtTime(S.sound?0.016:0, audioCtx.currentTime+0.8);
+});
+document.getElementById("leaveBtn").addEventListener("click", function(){
+  S.entered=false; S.demo=false; S.viewTouched=false; document.body.classList.remove("entered");
+  stopListening(); clearTimeout(demoTimer); clearTimeout(replyTimer);
+  captionToken++; clearCaptionTimers(); interimLine=null;
+  dialogueEl.innerHTML="";
+  if(synth) synth.cancel(); S.speaking=false;
+  setMode("idle","星云在呼吸"); hint("");
+});
+
+/* pointer: parallax + drag rotate + zoom */
+var dragging=false,lastPX=0,lastPY=0, ripples=[];
+var downX=0,downY=0,downT=0,downStar=null;
+function signalStarAt(x,y){
+  var best=null,bestD=38;
+  signalStars.forEach(function(gs){
+    if(!gs.arrived) return;
+    var d=Math.hypot(gs.sx-x,gs.sy-y);
+    if(d<bestD){ bestD=d; best=gs; }
+  });
+  return best;
+}
+canvas.addEventListener("pointerdown",function(e){
+  dragging=true; S.pDown=true; lastPX=e.clientX; lastPY=e.clientY;
+  S.px=e.clientX; S.py=e.clientY;
+  downX=e.clientX; downY=e.clientY; downT=performance.now();
+  downStar=S.entered?signalStarAt(e.clientX,e.clientY):null;
+  ripples.push({x:e.clientX,y:e.clientY,t0:performance.now()});
+  if(ripples.length>5) ripples.shift();
+});
+window.addEventListener("pointerup",function(e){
+  dragging=false; S.pDown=false;
+  /* a tap (not a drag) on a same-city star knocks on it */
+  if(downStar && S.entered && performance.now()-downT<500 &&
+     Math.hypot(e.clientX-downX,e.clientY-downY)<10){
+    tapSignalStar(downStar);
+  }
+  downStar=null;
+});
+window.addEventListener("pointermove",function(e){
+  S.parXT=(e.clientX/W-0.5)*2; S.parYT=(e.clientY/H-0.5)*2;
+  S.px=e.clientX; S.py=e.clientY;
+  if(!dragging) canvas.style.cursor=(S.entered&&signalStarAt(e.clientX,e.clientY))?"pointer":"";
+  if(dragging){
+    S.rotY += (e.clientX-lastPX)*0.0022;
+    S.rotX = Math.max(0.15, Math.min(1.35, S.rotX + (e.clientY-lastPY)*0.0018));
+    if(!S.orientOn){
+      S.viewTouched=true;
+      S.viewAzT=norm360(S.viewAzT-(e.clientX-lastPX)*0.16);
+      S.viewAltT=Math.max(-12,Math.min(88,S.viewAltT+(e.clientY-lastPY)*0.13));
+    }
+    lastPX=e.clientX; lastPY=e.clientY;
+  }
+});
+window.addEventListener("wheel",function(e){
+  S.zoom=Math.max(0.72,Math.min(1.5,S.zoom - e.deltaY*0.0006));
+},{passive:true});
+
+/* ---------------- render ---------------- */
+var startT=performance.now(), lastT=startT;
+function simulatedLevel(now){
+  /* speech-like envelope for demo / TTS */
+  var t=now/1000;
+  var env = Math.max(0, Math.sin(t*2.1)*0.5+0.5) * Math.max(0,Math.sin(t*7.3+1.7));
+  return 0.12 + env*0.75;
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  var t=(now-startT)/1000;
+
+  /* audio levels */
+  var live = readMic() && (S.listening || S.level>0.04);
+  if(S.demo && now<demoSpeakingUntil){
+    S.level=simulatedLevel(now); S.bass=S.level*0.8; S.mid=S.level*0.6; S.high=S.level*0.4;
+    S.centroid=0.45+Math.sin(now/900)*0.15;
+  }else if(S.speaking){
+    S.level=simulatedLevel(now)*0.85; S.bass=S.level*0.7; S.mid=S.level*0.65; S.high=S.level*0.45;
+  }else if(!live){
+    S.level*=0.92; S.bass*=0.94; S.mid*=0.94; S.high*=0.94;
+  }
+  S.levelSm += (S.level-S.levelSm)*0.12;
+
+  /* emotion easing */
+  S.warmth += (S.warmthT-S.warmth)*0.008;
+  S.speed  += (S.speedT -S.speed )*0.01;
+  S.density+= (S.densityT-S.density)*0.01;
+  if(Math.abs(S.warmth-spriteWarmth)>0.03) buildSprites(S.warmth);
+
+  /* morph easing */
+  if(S.morphT===1 && now>S.morphHoldUntil) S.morphT=0;
+  S.morph += (S.morphT-S.morph)*(S.morphT?0.022:0.016);
+  var morph = S.morph*S.morph*(3-2*S.morph);
+
+  S.parX += (S.parXT-S.parX)*0.04; S.parY += (S.parYT-S.parY)*0.04;
+  /* the sky view: phone orientation when we have it, a slow sweep in demo,
+     drag otherwise. The nebula turns with where you are looking. */
+  if(S.demo && !S.orientOn && !reduced){
+    S.viewAzT=norm360(S.viewAzT+dt*2.4);
+    S.viewAltT=40+Math.sin(t*0.09)*13;
+  }
+  S.viewAz=norm360(S.viewAz+norm180(S.viewAzT-S.viewAz)*0.07);
+  S.viewAlt+=(S.viewAltT-S.viewAlt)*0.07;
+  if(S.orientOn){
+    var targetRotY=-S.viewAz*Math.PI/180;
+    S.rotY+=norm180((targetRotY-S.rotY)*180/Math.PI)*Math.PI/180*0.06;
+    S.rotX+=(Math.max(0.15,Math.min(1.35,0.82-(S.viewAlt-34)*0.006))-S.rotX)*0.06;
+  }else if(!dragging && !reduced) S.rotY += dt*0.022*S.speed;
+
+  /* Facing a constellation: it is pushed to the front — enlarged, pulled
+     to the centre — while the nebula recedes behind it, smaller and dimmer.
+     Only once you are actually aiming (compass on, or dragging the sky):
+     on entry the nebula stays the hero. Everything eases over seconds,
+     so turning toward or away feels like a slow camera move, never a cut. */
+  var focusE=0, focusCand=null;
+  if(S.entered){
+    updateSky(now);
+    refreshConstellationFocus();
+    var cand=activeConst||nearestConst;
+    var dCand=cand?angDist(cand.cAz,cand.cAlt,S.viewAz,S.viewAlt):999;
+    var fTarget=0;
+    if((S.orientOn||S.viewTouched) && cand && cand.cAlt>-2){
+      var ff=Math.max(0,Math.min(1,(34-dCand)/(34-16))); /* full inside 16°, gone by 34° */
+      fTarget=ff*ff*(3-2*ff);
+    }
+    var fk=reduced?1:(1-Math.exp(-dt*(fTarget>S.skyFocus?0.5:0.65)));
+    S.skyFocus+=(fTarget-S.skyFocus)*fk;
+    if(Math.abs(fTarget-S.skyFocus)<0.002) S.skyFocus=fTarget;
+    focusCand=fTarget>0.01?cand:null;
+    /* the anchor the projection pulls toward the centre; lagged, so a
+       hand-over between constellations pans instead of jumping */
+    var cosVA0=Math.cos(S.viewAlt*Math.PI/180);
+    var anchorTx=focusCand?norm180(focusCand.cAz-S.viewAz)*cosVA0:0;
+    var anchorTy=focusCand?-(focusCand.cAlt-S.viewAlt):0;
+    var ak=reduced?1:(1-Math.exp(-dt*0.65));
+    S.focusDx+=(anchorTx-S.focusDx)*ak;
+    S.focusDy+=(anchorTy-S.focusDy)*ak;
+    skyCache.forEach(function(c){
+      var goal=(focusCand&&c.name===focusCand.name)?1:0;
+      var cur=constEmph[c.name]||0;
+      cur+=(goal-cur)*(reduced?1:(1-Math.exp(-dt*0.65)));
+      constEmph[c.name]=cur;
+    });
+  }else{
+    S.skyFocus=0; S.focusDx=0; S.focusDy=0;
+  }
+  focusE=S.skyFocus*S.skyFocus*(3-2*S.skyFocus);
+  var nebRecede=1-0.42*focusE;   /* nebula shrinks to ~58% behind the constellation */
+  var nebDim=1-0.62*focusE;      /* …and dims to ~38% */
+
+  var breath = 1 + Math.sin(t*(Math.PI*2/5.2))*0.028;
+  var modeScale = S.mode==="thinking" ? 0.84 : 1;
+  S.entryScale += ((S.entered?1:0.84)-S.entryScale)*0.02;
+  var scale = R*S.zoom*breath*modeScale*(1+S.levelSm*0.16)*S.density*S.entryScale*nebRecede;
+  var cx = CX + S.parX*-16, cy = CY + S.parY*-11;
+  var cosY=Math.cos(S.rotY), sinY=Math.sin(S.rotY);
+  var cosX=Math.cos(S.rotX), sinX=Math.sin(S.rotX);
+  var swirl = S.mid*0.35 + (S.mode==="thinking"?0.22:0);
+
+  /* trails */
+  ctx.globalCompositeOperation="source-over";
+  ctx.fillStyle="rgba(3,4,12,0.42)";
+  ctx.fillRect(0,0,W,H);
+
+  /* nebula glow */
   ctx.globalCompositeOperation="lighter";
-  let pIndex=0;
-  for(const p of particles){
-   pIndex+=1;
-   if(!reduced)p.angle+=p.speed*(1+lvl*2.2+transK*7)*16;
-   const swirl=1+0.07*Math.sin(p.angle*2+p.phase),rr=p.radius*swirl*expand;
-   let x=cx+Math.cos(p.angle)*rx*rr;
-   let y=cy+Math.sin(p.angle)*ry*rr+Math.sin(p.angle*3+p.phase)*5;
-   if(morph&&morphK>0){
-    const t=morph.targets[pIndex%morph.targets.length];
-    if(t){x=lerp(x,cx+t.x*morphScale*1.35,morphK);y=lerp(y,cy+t.y*morphScale*0.92,morphK)}
-   }
-   const c=mixColor(p);
-   const ringGlow=1-Math.min(1,Math.abs(p.radius-0.9)*1.5);
-   const alpha=0.12+ringGlow*0.58+lvl*0.15+transK*0.35;
-   ctx.fillStyle="rgba("+(c[0]|0)+","+(c[1]|0)+","+(c[2]|0)+","+Math.min(0.95,alpha)+")";
-   ctx.beginPath();
-   ctx.arc(x,y,p.size*(0.8+ringGlow*0.7)*(1+lvl*0.4),0,Math.PI*2);
-   ctx.fill();
+  var glowCols=[
+    "rgba("+((120+S.warmth*135)|0)+","+((130+S.warmth*60)|0)+",255,",
+    "rgba(255,"+((150+S.warmth*60)|0)+","+((190-S.warmth*60)|0)+",",
+    "rgba(110,220,255,"
+  ];
+  for(var gi=0;gi<3;gi++){
+    var gx=cx+Math.cos(t*0.07+gi*2.1)*R*0.34*nebRecede, gy=cy+Math.sin(t*0.06+gi*1.7)*R*0.22*nebRecede;
+    var gr=R*(1.15+gi*0.28)*(1+S.levelSm*0.1)*(1-0.32*focusE);
+    var grad=ctx.createRadialGradient(gx,gy,0,gx,gy,gr);
+    grad.addColorStop(0,glowCols[gi]+((0.055+S.levelSm*0.04)*nebDim)+")");
+    grad.addColorStop(1,glowCols[gi]+"0)");
+    ctx.fillStyle=grad;
+    ctx.beginPath(); ctx.arc(gx,gy,gr,0,Math.PI*2); ctx.fill();
   }
-  for(let o=0;o<2;o++){
-   const orx=rx*(1.05+o*0.14),ory=ry*(1.3+o*0.32);
-   ctx.strokeStyle="rgba(190,215,255,"+(0.15-o*0.05)+")";
-   ctx.lineWidth=1;
-   ctx.beginPath();ctx.ellipse(cx,cy,orx,ory,-0.16,0,Math.PI*2);ctx.stroke();
-   const na=now/(9000+o*5000)+o*2.4;
-   const nx=cx+Math.cos(na)*orx*Math.cos(-0.16)-Math.sin(na)*ory*Math.sin(-0.16);
-   const ny=cy+Math.cos(na)*orx*Math.sin(-0.16)+Math.sin(na)*ory*Math.cos(-0.16);
-   const ng=ctx.createRadialGradient(nx,ny,0,nx,ny,16);
-   ng.addColorStop(0,"rgba(255,255,255,0.95)");
-   ng.addColorStop(0.3,"rgba("+(ar|0)+","+(ag|0)+","+(ab|0)+",0.55)");
-   ng.addColorStop(1,"rgba(0,0,0,0)");
-   ctx.fillStyle=ng;
-   ctx.beginPath();ctx.arc(nx,ny,16,0,Math.PI*2);ctx.fill();
+
+  /* background stars */
+  for(var si=0;si<bgStars.length;si++){
+    var st=bgStars[si];
+    var tw=0.35+0.65*Math.abs(Math.sin(t*st.tw+st.ph));
+    ctx.globalAlpha=tw*0.5*(1-0.35*focusE);
+    ctx.fillStyle="#dfe6ff";
+    ctx.beginPath();
+    ctx.arc(st.x*W+S.parX*-22*st.depth, st.y*H+S.parY*-14*st.depth, st.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  /* core */
+  var coreR=R*0.105*(1+S.levelSm*0.35)*breath*S.entryScale*nebRecede;
+  var core=ctx.createRadialGradient(cx,cy,0,cx,cy,coreR*3.2);
+  core.addColorStop(0,"rgba(255,252,245,"+(0.82*nebDim)+")");
+  core.addColorStop(0.18,"rgba(255,"+((215+S.warmth*25)|0)+",200,"+(0.34*nebDim)+")");
+  core.addColorStop(0.55,"rgba(190,170,255,"+(0.09*nebDim)+")");
+  core.addColorStop(1,"rgba(160,160,255,0)");
+  ctx.fillStyle=core;
+  ctx.beginPath(); ctx.arc(cx,cy,coreR*3.2,0,Math.PI*2); ctx.fill();
+
+  /* orbit rings */
+  ctx.strokeStyle="rgba(200,205,255,"+((0.032+S.levelSm*0.04)*nebDim)+")";
+  ctx.lineWidth=1;
+  [1.02,1.22].forEach(function(rr,ri){
+    ctx.beginPath();
+    for(var a=0;a<=Math.PI*2+0.1;a+=0.12){
+      var px=Math.cos(a)*R*rr*nebRecede, pz=Math.sin(a)*R*rr*nebRecede, py=Math.sin(a*2+t*0.2+ri)*R*0.03*nebRecede;
+      var rx=px*cosY-pz*sinY, rz=px*sinY+pz*cosY;
+      var ry=py*cosX-rz*sinX;
+      var sx=cx+rx, sy=cy+ry;
+      if(a===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy);
+    }
+    ctx.stroke();
+  });
+
+  /* particles */
+  var bandBoost=[S.bass,S.mid,S.high];
+  for(var i=0;i<parts.length;i++){
+    var p=parts[i];
+    p.a += dt*p.sp*S.speed*(1+swirl);
+    var boost=bandBoost[p.band];
+    var rr=p.rr*(1+boost*0.16+S.levelSm*0.05);
+    var x,y,z;
+    if(p.disc){
+      x=Math.cos(p.a)*rr; z=Math.sin(p.a)*rr;
+      y=p.y+Math.sin(t*0.7+p.ph)*0.02;
+    }else{
+      var ca=Math.cos(p.a), sa=Math.sin(p.a);
+      x=p.x0*ca-p.z0*sa; z=p.x0*sa+p.z0*ca; y=p.y;
+      var nrr=rr/Math.max(0.001,p.rr); x*=nrr; z*=nrr;
+    }
+    var rx2=x*cosY-z*sinY, rz2=x*sinY+z*cosY;
+    var ry2=y*cosX-rz2*sinX, rz3=y*sinX+rz2*cosX;
+    var persp=1/(1+rz3*0.22);
+    var sx2=cx+rx2*scale*persp, sy2=cy+ry2*scale*persp;
+    if(morph>0.001 && p.hasMorph){
+      var tx=cx+p.mx*scale*0.92, ty=cy+p.my*scale*0.92;
+      sx2=lerp(sx2,tx,morph); sy2=lerp(sy2,ty,morph);
+    }
+    /* smoke-like flow: slow curl drift over the whole field */
+    var smoke=(1-morph)*7;
+    sx2 += Math.sin(sy2*0.008 + t*0.35 + p.ph)*smoke;
+    sy2 += Math.cos(sx2*0.007 - t*0.28 + p.ph)*smoke*0.7;
+    /* the hand parts the stars; a tap sends a light wave through them */
+    var pdx=sx2-S.px, pdy=sy2-S.py, pd2=pdx*pdx+pdy*pdy;
+    var partR=S.pDown?150:95;
+    if(pd2<partR*partR && pd2>1){
+      var pd=Math.sqrt(pd2), push=(1-pd/partR)*(S.pDown?34:13);
+      sx2+=pdx/pd*push; sy2+=pdy/pd*push;
+    }
+    for(var ri2=0;ri2<ripples.length;ri2++){
+      var rp=ripples[ri2], rage=(now-rp.t0)/1000;
+      if(rage>1.6) continue;
+      var front=rage*340;
+      var rdx=sx2-rp.x, rdy=sy2-rp.y, rd=Math.sqrt(rdx*rdx+rdy*rdy)||1;
+      var band=Math.exp(-Math.pow(rd-front,2)/2600)*(1-rage/1.6)*16;
+      sx2+=rdx/rd*band; sy2+=rdy/rd*band;
+    }
+    if(sx2<-30||sx2>W+30||sy2<-30||sy2>H+30) continue;
+    var depth=0.45+0.55*Math.max(0,Math.min(1,(1-rz3)/2));
+    var sparkle = p.band===2 ? (0.7+S.high*1.6) : 1;
+    var size=p.sz*persp*(1.18+boost*1.7)*sparkle*(morph>0.5?0.75:1)*(1-0.22*focusE);
+    ctx.globalAlpha=Math.min(0.85,(0.08+depth*0.5)*(0.75+boost*0.7))*nebDim;
+    ctx.drawImage(sprites[p.bucket], sx2-size, sy2-size, size*2, size*2);
+  }
+  ctx.globalAlpha=1;
+
+
+  /* constellations of tonight's sky, projected around where you are looking.
+     As focus rises the projection zooms in (~1.95x) and its anchor slides so
+     the constellation you face lands in the centre, in front of the receded
+     nebula; the rest of the sky drifts outward and fades back. */
+  if(S.entered){
+    var ppd=Math.min(W,H)*0.9/60*S.zoom*(1+0.95*focusE);
+    var cosViewAlt=Math.cos(S.viewAlt*Math.PI/180);
+    skyCache.forEach(function(c){
+      if(c.cAlt<-8) return;
+      var emph=constEmph[c.name]||0;
+      var e=emph*(0.25+0.75*focusE);            /* how far to the front this one is */
+      var fadeBack=1-0.78*focusE*(1-e);         /* unfocused sky gives way */
+      var xy=c.pts.map(function(p){
+        return [CX+(norm180(p.az-S.viewAz)*cosViewAlt-S.focusDx*focusE)*ppd+S.parX*-8,
+                CY+(-(p.alt-S.viewAlt)-S.focusDy*focusE)*ppd+S.parY*-6, p.alt];
+      });
+      var horizonFade=Math.max(0,Math.min(1,(c.cAlt+6)/14));
+      /* a soft warm halo behind the constellation in front, breathing slowly */
+      if(e>0.03){
+        var hx=0,hy=0;
+        xy.forEach(function(p){ hx+=p[0]; hy+=p[1]; });
+        hx/=xy.length; hy/=xy.length;
+        var haloR=Math.min(W,H)*0.44*(0.72+0.28*focusE);
+        var halo=ctx.createRadialGradient(hx,hy,0,hx,hy,haloR);
+        var haloA=0.11*e*horizonFade*(reduced?1:(0.82+0.18*Math.sin(t*0.55)));
+        halo.addColorStop(0,"rgba(255,214,170,"+haloA+")");
+        halo.addColorStop(0.55,"rgba(255,190,190,"+(haloA*0.38)+")");
+        halo.addColorStop(1,"rgba(255,190,190,0)");
+        ctx.fillStyle=halo;
+        ctx.beginPath(); ctx.arc(hx,hy,haloR,0,Math.PI*2); ctx.fill();
+      }
+      var lineBreath=reduced?1:(0.86+0.14*Math.sin(t*0.5+c.cAz));
+      ctx.strokeStyle="rgba("+((190+65*e)|0)+","+((205+17*e)|0)+","+((255-75*e)|0)+","+
+        ((0.16+0.42*e)*horizonFade*fadeBack*lineBreath)+")";
+      ctx.lineWidth=1+0.6*e;
+      ctx.beginPath();
+      c.lines.forEach(function(ln){
+        var a=xy[ln[0]], b=xy[ln[1]];
+        ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]);
+      });
+      ctx.stroke();
+      xy.forEach(function(p,i){
+        if(p[0]<-60||p[0]>W+60||p[1]<-60||p[1]>H+60) return;
+        /* the stars keep twinkling, but slowly — a ~6s breath per star,
+           each on its own phase, size and light swelling together */
+        var ph=t*1.05+i*2.399+c.cAz*0.1;
+        var tw3=reduced?1:(0.82+0.18*Math.sin(ph)+0.06*Math.sin(ph*0.37+i*1.3));
+        var cSize=(5+8.5*e)*tw3;
+        ctx.globalAlpha=(0.5+0.5*e)*horizonFade*fadeBack*(0.72+0.28*tw3);
+        ctx.drawImage(sprites[Math.round(12+14*e)],p[0]-cSize,p[1]-cSize,cSize*2,cSize*2);
+        /* a four-point flare that breathes with the star, front ones only */
+        if(e>0.05 && !reduced){
+          var fl=(11+17*e)*tw3, fa=0.34*e*horizonFade*(0.55+0.45*Math.sin(ph));
+          var hg=ctx.createLinearGradient(p[0]-fl,p[1],p[0]+fl,p[1]);
+          hg.addColorStop(0,"rgba(255,240,220,0)");
+          hg.addColorStop(0.5,"rgba(255,240,220,"+fa+")");
+          hg.addColorStop(1,"rgba(255,240,220,0)");
+          ctx.strokeStyle=hg; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(p[0]-fl,p[1]); ctx.lineTo(p[0]+fl,p[1]); ctx.stroke();
+          var vg=ctx.createLinearGradient(p[0],p[1]-fl,p[0],p[1]+fl);
+          vg.addColorStop(0,"rgba(255,240,220,0)");
+          vg.addColorStop(0.5,"rgba(255,240,220,"+(fa*0.8)+")");
+          vg.addColorStop(1,"rgba(255,240,220,0)");
+          ctx.strokeStyle=vg;
+          ctx.beginPath(); ctx.moveTo(p[0],p[1]-fl); ctx.lineTo(p[0],p[1]+fl); ctx.stroke();
+        }
+        ctx.globalAlpha=horizonFade*fadeBack;
+        ctx.fillStyle="#fff8ec";
+        ctx.beginPath(); ctx.arc(p[0],p[1],(1.4+1.7*e)*(0.82+0.3*(tw3-0.58)),0,Math.PI*2); ctx.fill();
+      });
+      ctx.globalAlpha=1;
+    });
+    /* the name, quietly, plus where to turn when nothing is in front of you */
+    if(now-(frame._skyLabelAt||0)>450){
+      frame._skyLabelAt=now;
+      var nameEl=document.getElementById("skyName"), subEl=document.getElementById("skySub");
+      nameEl.classList.toggle("focused", S.skyFocus>0.55 && !!activeConst);
+      if(activeConst){
+        nameEl.textContent=activeConst.name;
+        nameEl.classList.remove("dim");
+        subEl.textContent=activeConst.sub+" · "+dirName(activeConst.cAz)+"方 · 高度约 "+Math.round(activeConst.cAlt)+"° · 方位近似";
+      }else if(nearestConst){
+        var dAzN=norm180(nearestConst.cAz-S.viewAz), dAltN=nearestConst.cAlt-S.viewAlt;
+        var turn=Math.abs(dAzN)>14 ? (dAzN>0?"向右转":"向左转")
+               : (dAltN>10?"再抬高一点":(dAltN<-10?"放低一点":"就在附近"));
+        nameEl.textContent=nearestConst.name+"在"+dirName(nearestConst.cAz)+"方";
+        nameEl.classList.add("dim");
+        subEl.textContent=turn+" · 高度约 "+Math.round(nearestConst.cAlt)+"° · 方位近似";
+      }else{
+        nameEl.textContent="亮的星座都沉下去了";
+        nameEl.classList.add("dim");
+        subEl.textContent="换个时辰，再抬头看";
+      }
+      document.getElementById("headingLine").textContent=
+        "朝向 "+dirName(S.viewAz)+" "+Math.round(norm360(S.viewAz))+"° · 抬头 "+Math.round(S.viewAlt)+"°"+
+        (S.orientOn?"":" · 拖动或点罗盘");
+    }
+  }
+
+  /* same-city stars (simulated): each appears only when its visitor
+     "enters", fading in with a soft burst; a knock flashes it warm with
+     an expanding light wave. None are here before anyone arrives. */
+  for(var gi2=0;gi2<signalStars.length;gi2++){
+    var gs=signalStars[gi2];
+    var gx2=CX+gs.nx*Math.min(W,H)*0.54*(1-0.18*focusE)+S.parX*10*gs.nx;
+    var gy2=CY+gs.ny*Math.min(W,H)*0.54*(1-0.18*focusE)+S.parY*8*gs.ny;
+    gs.sx=gx2; gs.sy=gy2;
+    if(!gs.arrived){
+      if(S.entered && signalStarted && now>=gs.arriveAt){
+        gs.arrived=true; gs.flashT0=now; gs.flashKind="arrive";
+        signalLabelUpdate();
+        if(!signalToastShown){
+          signalToastShown=true;
+          knockToast(presenceOk?"一颗同城星进来了，点它敲一敲":"一颗同城星进来了 · 模拟演示，点它敲一敲");
+        }
+      }else continue;
+    }
+    var arriveAge=(now-(gs.arriveAt||now))/1000;
+    var arriveEase=Math.max(0,Math.min(1,arriveAge/1.6));
+    arriveEase=arriveEase*arriveEase*(3-2*arriveEase);
+    var flashAge=(now-gs.flashT0)/1000;
+    var flash=flashAge<2.2?Math.exp(-flashAge*2.1):0;
+    var warmFlash=(gs.flashKind==="knock"||gs.flashKind==="reply");
+    var gtw=0.45+0.55*Math.abs(Math.sin(t*gs.tw+gs.ph));
+    var gDim=(1-0.55*focusE)*arriveEase;
+    ctx.globalAlpha=(0.16+gtw*0.3+flash*0.35)*gDim;
+    ctx.strokeStyle=warmFlash&&flash>0.05?"rgba(255,207,158,0.7)":"rgba(159,216,255,0.5)";
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(gx2,gy2); ctx.stroke();
+    /* expanding light wave from an arrival or a knock */
+    if(flashAge<1.5){
+      ctx.globalAlpha=(1-flashAge/1.5)*0.55*gDim;
+      ctx.strokeStyle=warmFlash?"rgba(255,214,170,0.9)":"rgba(159,216,255,0.9)";
+      ctx.lineWidth=1.3;
+      ctx.beginPath(); ctx.arc(gx2,gy2,7+flashAge*48,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=(1-flashAge/1.5)*0.28*gDim;
+      ctx.beginPath(); ctx.arc(gx2,gy2,Math.max(0,flashAge*48-16),0,Math.PI*2); ctx.stroke();
+    }
+    var gSize=(4.5+gtw*3.5+flash*11)*(0.55+0.45*arriveEase);
+    ctx.globalAlpha=Math.min(1,(0.35+gtw*0.55+flash*0.6))*gDim;
+    ctx.drawImage(sprites[warmFlash&&flash>0.05?26:14], gx2-gSize, gy2-gSize, gSize*2, gSize*2);
+    ctx.globalAlpha=gDim;
+    ctx.fillStyle=warmFlash&&flash>0.05?"#fff3e0":"#eaf6ff";
+    ctx.beginPath(); ctx.arc(gx2,gy2,1.3+flash*1.6,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  /* your signal point on the planet, placed by latitude & longitude */
+  var mNX=Math.sin(LOC.lon*Math.PI/180)*0.52, mNY=-Math.sin(LOC.lat*Math.PI/180)*0.46;
+  var mX=cx+mNX*scale, mY=cy+mNY*scale;
+  var mPulse=(t%2.8)/2.8;
+  var mDim=0.35+0.65*nebDim;
+  ctx.strokeStyle="rgba(159,216,255,"+(0.5*(1-mPulse)*mDim)+")"; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.arc(mX,mY,6+mPulse*30,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle="rgba(159,216,255,"+(0.55*mDim)+")";
+  ctx.beginPath(); ctx.arc(mX,mY,6.5,0,Math.PI*2); ctx.stroke();
+  var mSize=9+Math.sin(t*2.2)*1.6;
+  ctx.globalAlpha=0.95*mDim;
+  ctx.drawImage(sprites[16], mX-mSize, mY-mSize, mSize*2, mSize*2);
+  ctx.globalAlpha=mDim;
+  ctx.fillStyle="#fff8ec";
+  ctx.beginPath(); ctx.arc(mX,mY,2,0,Math.PI*2); ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.font="300 11px 'Noto Sans SC',sans-serif";
+  ctx.fillStyle="rgba(226,224,255,"+(0.72*mDim)+")";
+  ctx.fillText(LOC.city+" · "+LOC.country, mX+14, mY+4);
+
+  /* memory constellation */
+  if(memoryStars.length>1){
+    ctx.strokeStyle="rgba(255,222,180,"+(0.11*(1-0.5*focusE))+")"; ctx.lineWidth=1;
+    ctx.beginPath();
+    for(var mi=0;mi<memoryStars.length;mi++){
+      var xy=starXY(memoryStars[mi]);
+      if(mi===0) ctx.moveTo(xy[0],xy[1]); else ctx.lineTo(xy[0],xy[1]);
+    }
+    ctx.stroke();
+  }
+  for(var mj=0;mj<memoryStars.length;mj++){
+    var ms=memoryStars[mj], mxy=starXY(ms);
+    var age=Math.min(1,(now-ms.born)/1600);
+    var tw2=0.75+0.45*Math.sin(t*1.6+ms.ph);
+    var msSize=(5.5+ (ms.who==="user"?2:0))*tw2*age;
+    ctx.globalAlpha=0.9*age*(1-0.5*focusE);
+    ctx.drawImage(sprites[ms.who==="user"?26:8], mxy[0]-msSize, mxy[1]-msSize, msSize*2, msSize*2);
+    ctx.globalAlpha=age*(1-0.5*focusE);
+    ctx.fillStyle="#fff8ec";
+    ctx.beginPath(); ctx.arc(mxy[0],mxy[1],1.7,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  /* sentence flights: a comet from core to its star */
+  for(var fi=flights.length-1;fi>=0;fi--){
+    var f=flights[fi], fp=(now-f.t0)/f.dur;
+    if(fp>=1){ flights.splice(fi,1); continue; }
+    var ease=1-Math.pow(1-fp,3);
+    var dest=starXY(f.star);
+    var fx=lerp(cx,dest[0],ease), fy=lerp(cy,dest[1],ease)-Math.sin(ease*Math.PI)*46;
+    var fs=11*(1-fp*0.5);
+    ctx.globalAlpha=0.95;
+    ctx.drawImage(sprites[28], fx-fs, fy-fs, fs*2, fs*2);
+  }
+  ctx.globalAlpha=1;
+  for(var rj=ripples.length-1;rj>=0;rj--){
+    var rage2=(now-ripples[rj].t0)/1000;
+    if(rage2>1.6){ ripples.splice(rj,1); continue; }
+    ctx.strokeStyle="rgba(255,228,196,"+(0.30*(1-rage2/1.6))+")";
+    ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.arc(ripples[rj].x,ripples[rj].y,rage2*340,0,Math.PI*2); ctx.stroke();
+    ctx.strokeStyle="rgba(190,205,255,"+(0.16*(1-rage2/1.6))+")";
+    ctx.beginPath(); ctx.arc(ripples[rj].x,ripples[rj].y,Math.max(0,rage2*340-26),0,Math.PI*2); ctx.stroke();
   }
   ctx.globalCompositeOperation="source-over";
-  drawStrip(now);
- };
- requestAnimationFrame(frame);
-})();
 
-/* Speech out: server TTS lively young-male voice first (welcome+replies
-   identical), browser male TTS pitch1.12/rate1.05 fallback, greeting mp3
-   only if both never start. */
-const VOICE_PITCH=1.12,VOICE_RATE=1.05;
-let lockedVoiceURI=null,lockedVoiceLang=null,mp3GreetingPlayed=false;
-function pickVoice(){
- if(!("speechSynthesis" in window))return null;
- const voices=speechSynthesis.getVoices();
- if(!voices.length)return null;
- if(lockedVoiceLang===language&&lockedVoiceURI){
-  const locked=voices.find(v=>v.voiceURI===lockedVoiceURI);
-  if(locked)return locked;
- }
- const prefix=langKey(),exact=language.toLowerCase();
- const score=v=>{
-  const lang=(v.lang||"").toLowerCase().replace("_","-");
-  let n=0;
-  if(lang===exact)n+=8;else if(lang.startsWith(prefix))n+=4;else return -1;
-  if(v.localService)n+=2;
-  if(v.default)n+=1;
-  const nm=(v.name||"").toLowerCase();
-  if(/male|man|boy|yunxi|yunyang|yunfeng|kangkang|david|daniel|alex|echo|fable|男/.test(nm))n+=6;
-  if(/female|woman|girl|xiaoxiao|xiaoyi|huihui|zira|samantha|nova|shimmer|女/.test(nm))n-=6;
-  return n;
- };
- let best=null,bestScore=-1;
- for(const v of voices){const n=score(v);if(n>bestScore){bestScore=n;best=v}}
- if(best){lockedVoiceURI=best.voiceURI;lockedVoiceLang=language}
- return best;
+  drawWave(now);
 }
-function primeSpeech(){
- /* Called synchronously inside the enter tap: unlock audio output while
-    user activation is still valid. Never play anything on audioEl here. */
- try{
-  if(!audioCtx){
-   const Ctor=window.AudioContext||window.webkitAudioContext;
-   if(Ctor)audioCtx=new Ctor();
-  }
-  if(audioCtx){
-   if(audioCtx.state==="suspended")audioCtx.resume();
-   const buf=audioCtx.createBuffer(1,1,22050);
-   const src=audioCtx.createBufferSource();
-   src.buffer=buf;src.connect(audioCtx.destination);src.start(0);
-  }
- }catch(e){}
- try{
-  if("speechSynthesis" in window){
-   speechSynthesis.resume();pickVoice();
-  }
- }catch(e){}
- try{
-  if(!audioEl){audioEl=new Audio();audioEl.preload="auto"}
- }catch(e){}
-}
-/* Long lines are spoken in segments: a segment ends at a sentence
-   pause or at the 36-character cap, whichever comes first, and its
-   subtitle text then turns into stars thrown into the nebula. */
-const SPEAK_CHAR_CAP=36;
-function splitSpeakText(text){
- const clean=String(text||"").trim();
- if(!clean)return[];
- const sentences=clean.match(/[^。！？.!?；;\n]+[。！？.!?；;]?/g)||[clean];
- const segments=[];
- for(const raw of sentences){
-  let rest=raw.trim();
-  while(rest.length>SPEAK_CHAR_CAP){
-   let cut=rest.lastIndexOf("，",SPEAK_CHAR_CAP);
-   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf(",",SPEAK_CHAR_CAP);
-   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf("、",SPEAK_CHAR_CAP);
-   if(cut<SPEAK_CHAR_CAP*0.45)cut=rest.lastIndexOf(" ",SPEAK_CHAR_CAP);
-   if(cut<SPEAK_CHAR_CAP*0.45)cut=SPEAK_CHAR_CAP-1;
-   segments.push(rest.slice(0,cut+1).trim());
-   rest=rest.slice(cut+1).trim();
-  }
-  if(rest)segments.push(rest);
- }
- /* Merge tiny fragments into the previous segment. */
- const merged=[];
- for(const seg of segments){
-  if(merged.length&&seg.length<6&&merged[merged.length-1].length+seg.length<=SPEAK_CHAR_CAP+6)
-   merged[merged.length-1]+=seg;
-  else merged.push(seg);
- }
- return merged.length?merged:[clean];
-}
-function speak(text,onDone){
- mp3GreetingPlayed=false;
- const segments=splitSpeakText(text);
- if(!segments.length){if(onDone)onDone();return}
- let index=0;
- const next=()=>{
-  if(voiceStopped||index>=segments.length){if(onDone)onDone();return}
-  const segment=segments[index];index+=1;
-  speakSegment(segment,()=>{
-   /* Emergency mp3 already spoke the whole greeting: do not repeat
-      the remaining segments over it. */
-   if(mp3GreetingPlayed){if(onDone)onDone();return}
-   if(index<segments.length)setTimeout(next,180);
-   else if(onDone)onDone();
-  });
- };
- next();
-}
-function speakSegment(text,onDone){
- setSubtitle(text);
- speaking=true;setStatus("speaking");
- let finished=false;const timers=[];
- const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
- const finish=throwStars=>{
-  if(finished)return;finished=true;
-  timers.forEach(clearTimeout);
-  speaking=false;lastSpeakEnd=performance.now();
-  /* Segment spoken (pause reached / char cap hit): its words become
-     stars thrown into the nebula. Blocked speech keeps its text. */
-  if(throwStars)throwSubtitleStars();
-  if(onDone)onDone();
- };
- const giveUp=()=>{
-  failedSpeak={text:text,onDone:onDone};
-  setVoiceHint(isZh()?"轻触星云，我再说一次。":"Tap the nebula and I will say it again.");
-  finish();
- };
- /* Emergency only: TTS never started. Greeting lines have an mp3. */
- const speakMp3Fallback=()=>{
-  const mp3=greetingAudioFor(text);
-  if(!mp3){giveUp();return}
-  try{
-   if(!audioEl)audioEl=new Audio();
-   audioEl.muted=false;audioEl.volume=1;
-   if(!audioEl.src.endsWith(mp3))audioEl.src=mp3;
-   audioEl.currentTime=0;
-   let playing=false;
-   audioEl.onplaying=()=>{playing=true;mp3GreetingPlayed=true;failedSpeak=null;setVoiceHint("")};
-   audioEl.onended=()=>finish(true);
-   audioEl.onerror=()=>{if(!playing)giveUp()};
-   const pr=audioEl.play();
-   if(pr&&pr.catch)pr.catch(()=>{if(!playing)giveUp()});
-   later(()=>{if(!playing&&!finished)giveUp()},2500);
-   later(()=>finish(true),40000);
-  }catch(e){giveUp()}
- };
- const speakTts=()=>{
-  if(finished)return;
-  if(!("speechSynthesis" in window)){speakMp3Fallback();return}
-  const synth=speechSynthesis;
-  let attemptId=0;
-  const attempt=()=>{
-   if(finished)return;
-   attemptId+=1;const id=attemptId;let started=false;
-   try{synth.resume()}catch(e){}
-   const utter=new SpeechSynthesisUtterance(text);
-   utter.lang=language;utter.volume=1;
-   utter.pitch=VOICE_PITCH;utter.rate=VOICE_RATE;
-   const voice=pickVoice();
-   if(voice)utter.voice=voice;
-   const fail=()=>{
-    if(finished||started||id!==attemptId)return;
-    attemptId+=1;
-    try{synth.cancel()}catch(e){}
-    if(id<2)later(attempt,200);else speakMp3Fallback();
-   };
-   utter.onstart=()=>{
-    if(id!==attemptId)return;
-    started=true;failedSpeak=null;setVoiceHint("");
-    later(()=>finish(true),Math.min(30000,3000+text.length*380));
-   };
-   utter.onend=()=>{if(id===attemptId&&started)finish(true)};
-   utter.onerror=()=>{if(id===attemptId&&!started)fail()};
-   try{synth.speak(utter)}catch(e){fail();return}
-   later(fail,2200);
-  };
-  /* If the voice list is still empty, give it a brief moment so the
-     greeting locks the same voice dialogue will use, instead of the
-     browser default for one line and a chosen voice afterwards. */
-  const begin=()=>{
-   if(synth.speaking||synth.pending){
-    try{synth.cancel()}catch(e){}
-    later(attempt,120);
-   }else attempt();
-  };
-  if(!synth.getVoices().length){
-   let began=false;
-   const go=()=>{if(!began){began=true;begin()}};
-   synth.onvoiceschanged=()=>{pickVoice();go()};
-   later(go,600);
-  }else begin();
- };
- /* Server TTS first: one lively young-male voice for welcome + replies.
-    Browser male TTS (pitch 1.12) only if the server voice fails. */
- (async()=>{
-  try{
-   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),12000);
-   const resp=await fetch("/api/tts",{method:"POST",signal:ctrl.signal,
-    headers:{"content-type":"application/json"},
-    body:JSON.stringify({text:text,language:language})});
-   clearTimeout(to);
-   if(!resp.ok)throw new Error("tts "+resp.status);
-   const blob=await resp.blob();
-   if(finished||voiceStopped)return;
-   if(!audioEl)audioEl=new Audio();
-   const url=URL.createObjectURL(blob);
-   audioEl.src=url;audioEl.muted=false;audioEl.volume=1;
-   let playing=false;
-   audioEl.onplaying=()=>{playing=true;failedSpeak=null;setVoiceHint("")};
-   audioEl.onended=()=>{URL.revokeObjectURL(url);finish(true)};
-   audioEl.onerror=()=>{URL.revokeObjectURL(url);if(!playing)speakTts()};
-   const pr=audioEl.play();
-   if(pr&&pr.catch)pr.catch(()=>{if(!playing)speakTts()});
-   later(()=>{if(!playing&&!finished)speakTts()},3500);
-   later(()=>finish(true),40000);
-  }catch(e){if(!finished)speakTts()}
- })();
-}
-
-/* ===== speech in: ask once, never re-prompt =====
-   Why it used to prompt repeatedly: recognition ran continuous=false and
-   onend auto-restarted it every ~300ms, and finishTurn() started it again
-   after every reply. In browsers where mic permission is "only this time"
-   (or an in-app WebView) every recog.start() shows the permission prompt
-   again, and a refusal was retried on the next reply cycle.
-   Now: recognition only auto-restarts when the Permissions API reports
-   "granted" (restart then cannot prompt). If permission is still "prompt"
-   after getUserMedia, recognition is skipped and the already-granted mic
-   stream drives voice/emotion replies instead. A not-allowed error latches
-   recogDenied: no timer, watchdog or reply will start it again; only the
-   visitor explicitly tapping 重新开启语音 clears the latch. */
-async function refreshMicPermState(){
- try{
-  if(navigator.permissions&&navigator.permissions.query){
-   const st=await navigator.permissions.query({name:"microphone"});
-   micPermState=st.state;
-   st.onchange=()=>{micPermState=st.state};
-  }
- }catch(e){micPermState="unknown"}
- return micPermState;
-}
-function recogMayStart(userInitiated){
- if(!recogSupported||voiceStopped)return false;
- if(recogDenied&&!userInitiated)return false;
- if(micPermState==="denied")return false;
- /* Permission not persisted: starting recognition would prompt a second
-    time, so stay on the voice-only path with the live mic stream. */
- if(micPermState==="prompt")return false;
- /* Permissions API unavailable: one start per explicit enable, never an
-    automatic restart that could prompt again. */
- if(micPermState==="unknown"&&recogStartedOnce&&!userInitiated)return false;
- return true;
-}
-function scheduleRecogRestart(){
- clearTimeout(recogRestartTimer);
- /* Auto-restart only when it provably cannot show a prompt. */
- if(micPermState!=="granted")return;
- recogRestartTimer=setTimeout(()=>{
-  recogRestartTimer=null;
-  if(recogWanted&&!busy&&!voiceStopped)startRecognition(false);
- },restartDelay);
-}
-function startRecognition(userInitiated){
- const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Ctor||recogActive)return false;
- if(userInitiated)recogDenied=false;
- if(!recogMayStart(userInitiated)){
-  /* Voice-only fallback: mic stream is live, emotion replies continue. */
-  listening=!!micStream;
-  if(micPermState==="prompt"&&phase==="live")
-   setVoiceHint(isZh()?"麦克风已开启，我听你的声音和情绪回应；浏览器里选「始终允许」后可开启文字识别。"
-                      :"Microphone is on; I answer your voice and emotion. Choose always-allow in the browser to enable transcription.");
-  if(phase==="live"&&status!=="off"){setStatus("listening");startRecorderFallback()}
-  return false;
- }
- if(!recog){
-  recog=new Ctor();
-  recog.continuous=false;
-  recog.interimResults=true;
-  recog.onstart=()=>{recogActive=true;listening=true;recogErrorStreak=0};
-  recog.onresult=event=>{
-   let inter="";
-   for(let i=event.resultIndex;i<event.results.length;i++){
-    const result=event.results[i];
-    if(!result)continue;
-    const text=result[0].transcript.trim();
-    if(result.isFinal){
-     interim="";throwTextStars($("heard"));setHeard("");setVoiceHint("");restartDelay=300;
-     clearTimeout(interimTimer);
-     if(text)handleUtterance(text);
-    }else if(text)inter=text;
-   }
-   if(inter){
-    interim=inter;setHeard(inter);setVoiceHint("");
-    clearTimeout(interimTimer);
-    interimTimer=setTimeout(()=>{
-     if(interim.trim().length>=2&&recogWanted&&!busy){
-      try{recog.stop()}catch(e){}
-     }
-    },2600);
-   }
-  };
-  recog.onend=()=>{
-   recogActive=false;listening=false;
-   clearTimeout(interimTimer);
-   const pendingInterim=interim.trim();
-   interim="";
-   if(pendingInterim.length>=2&&recogWanted&&!busy&&!voiceStopped){
-    setHeard("");
-    handleUtterance(pendingInterim);
-    return;
-   }
-   if(recogWanted&&!busy&&!voiceStopped)scheduleRecogRestart();
-  };
-  recog.onerror=event=>{
-   if(event.error==="not-allowed"||event.error==="service-not-allowed"){
-    /* Refused/cancelled: latch off. Nothing retries this automatically. */
-    recogDenied=true;recogWanted=false;
-    clearTimeout(recogRestartTimer);recogRestartTimer=null;
-    setVoiceHint(isZh()?"语音识别权限未开启，我仍能听见你的声音和情绪并回应。想开启文字识别，点右上角重新开启语音。"
-                       :"Speech recognition is off; I can still hear your voice and emotion. Tap restart voice to enable transcription.");
-   }else if(event.error==="network"||event.error==="audio-capture"){
-    recogErrorStreak+=1;
-    restartDelay=Math.min(8000,1200*recogErrorStreak);
-    if(recogErrorStreak>=3){
-     recogWanted=false;
-     clearTimeout(recogRestartTimer);recogRestartTimer=null;
-     setVoiceHint(isZh()?"语音识别暂时不可用，我先听你的声音和情绪回应你。"
-                        :"Recognition is unavailable for now; I will answer your voice and emotion.");
+function drawWave(now){
+  var w=wave.width,h=wave.height;
+  wctx.clearRect(0,0,w,h);
+  var bars=56, bw=w/bars;
+  for(var i=0;i<bars;i++){
+    var v;
+    if(freqData && micStream && (S.listening||S.level>0.04)){
+      v=freqData[Math.floor(Math.pow(i/bars,1.6)*220)+2]/255;
+    }else{
+      var ph=i/bars*Math.PI*2;
+      v=(0.22+S.levelSm*0.85)*Math.abs(Math.sin(ph*2+now/420))*Math.exp(-Math.pow(i/bars-0.5,2)*3.2);
     }
-   }
-   /* no-speech / aborted: onend decides, and only restarts if granted. */
-  };
- }
- recog.lang=language;
- recogWanted=true;recogStartedOnce=true;
- try{recog.start();recogActive=true;listening=true}
- catch(e){recogActive=false;listening=!!micStream}
- setStatus("listening");
- return true;
-}
-/* ===== MediaRecorder fallback (Android WebView has no SpeechRecognition,
-   or permission state blocks it): record with the already-granted mic,
-   VAD-segment on silence, upload to server /api/transcribe (Whisper). ===== */
-let recFallbackActive=false,recorder=null,recChunks=[],recSegOnset=0,recLastVoice=0,recStartedAt=0,recTimer=null,recUploading=false,recFailures=0;
-function recMime(){const c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
- return c.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||"";}
-function startRecorderFallback(){
- if(recFallbackActive||voiceStopped||!micStream||!window.MediaRecorder)return false; /* STT quota sporadic: never stop retrying */
- try{
-  const mime=recMime();
-  recorder=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined);
- }catch(e){return false}
- recChunks=[];recSegOnset=0;recStartedAt=Date.now();recFallbackActive=true;
- recorder.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
- recorder.onstop=()=>{const chunks=recChunks;recChunks=[];
-  if(recSegOnset&&chunks.length)uploadRecording(new Blob(chunks,{type:recorder.mimeType||"audio/webm"}));
-  recSegOnset=0;
-  if(recFallbackActive&&!busy&&!speaking&&!voiceStopped&&phase==="live")startRecorderFallback();
-  else recFallbackActive=false;};
- try{recorder.start(250)}catch(e){recFallbackActive=false;return false}
- clearInterval(recTimer);
- recTimer=setInterval(()=>{
-  if(!recFallbackActive||busy||speaking||voiceStopped)return;
-  const now=Date.now();
-  if(level>0.14){if(!recSegOnset)recSegOnset=now;recLastVoice=now;setHeard(isZh()?"正在听你说…":"Listening…")}
-  const segLen=recSegOnset?now-recSegOnset:0;
-  if((recSegOnset&&now-recLastVoice>1300&&segLen>700)||segLen>20000||(!recSegOnset&&now-recStartedAt>15000)){
-   clearInterval(recTimer);
-   try{recorder.stop()}catch(e){recFallbackActive=false}
+    var bh=Math.max(3,v*h*0.92);
+    var warm=S.warmth;
+    wctx.fillStyle="rgba("+((170+warm*85)|0)+","+((190+warm*30)|0)+",255,"+(0.35+v*0.6)+")";
+    var x=i*bw+bw*0.28;
+    wctx.beginPath();
+    if(wctx.roundRect) wctx.roundRect(x,(h-bh)/2,bw*0.44,bh,bw*0.22);
+    else wctx.rect(x,(h-bh)/2,bw*0.44,bh);
+    wctx.fill();
   }
- },100);
- listening=true;
- return true;
 }
-async function uploadRecording(blob){
- if(recUploading||blob.size<3000)return;
- recUploading=true;setStatus("thinking");
- try{
-  const resp=await fetch("/api/transcribe?language="+encodeURIComponent(language),
-   {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob});
-  if(!resp.ok)throw new Error("stt "+resp.status);
-  const data=await resp.json();recFailures=0;
-  const text=String(data.text||"").trim();
-  recUploading=false;
-  if(text.length>=1){setHeard(text);handleUtterance(text);return}
- }catch(e){recFailures+=1}
- recUploading=false;
- if(recFailures>=3)setVoiceHint(isZh()?"转写暂时不可用，我先听你的声音和情绪回应。":"Transcription unavailable; I will answer your voice and emotion.");
- if(!busy&&phase==="live"&&status!=="off")handleUtterance("__VOICE_ONLY__");
-}
-function stopRecorderFallback(){
- recFallbackActive=false;clearInterval(recTimer);
- if(recorder&&recorder.state!=="inactive"){recSegOnset=0;try{recorder.stop()}catch(e){}}
- recorder=null;
-}
-function stopRecognition(){
- stopRecorderFallback();
- recogWanted=false;listening=false;
- clearTimeout(interimTimer);
- clearTimeout(recogRestartTimer);recogRestartTimer=null;
- try{if(recog&&recogActive)recog.abort()}catch(e){}
- recogActive=false;
-}
-function stopTracks(){
- if(micStream){micStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});micStream=null}
- if(camStream){camStream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});camStream=null}
- const v=$("cam");v.srcObject=null;v.style.display="none";
- cameraOn=false;micGranted=false;analyser=null;freqData=null;level=0;
-}
-function stopVoice(){
- voiceStopped=true;
- stopRecognition();
- speaking=false;busy=false;pendingUtterance="";
- if("speechSynthesis" in window)speechSynthesis.cancel();
- if(audioEl)audioEl.pause();
- stopTracks();
- setStatus("off");
- setSubtitle("语音已关闭，麦克风已停止。点右上角「重新开启语音」可再次开启。");
-}
-function finishTurn(){
- const pending=pendingUtterance.trim();
- pendingUtterance="";
- if(pending&&status!=="off"&&!voiceStopped){handleUtterance(pending);return}
- if(status==="off"||voiceStopped)return;
- /* Never (re)start recognition from a reply cycle if it was refused or
-    permission is not persisted; startRecognition enforces that. */
- if(!startRecognition(false))startRecorderFallback();
-}
-
-/* ===== one conversational turn =====
-   Reply comes from server /api/respond: with LLM_API_KEY configured on the
-   server it forwards to an OpenAI-compatible model with history (like the
-   local version); without a key the server returns rule-based replies.
-   No key ever reaches the browser. */
-async function handleUtterance(text){
- if(busy){
-  if(text!=="__VOICE_ONLY__")pendingUtterance=text;
-  return;
- }
- lastSubmitAt=performance.now();voicedMs=0;
- if(text!=="__VOICE_ONLY__"){const ul=languageFromUtterance(text);if(ul&&ul!==language){language=ul;applyI18n()}}
- const normalized=text.replace(/[\s，。！？,.!?]/g,"");
- if(/关闭语音|停止说话|安静一下|voiceoff|stoptalking/i.test(normalized)){
-  stopVoice();return;
- }
- const rename=text!=="__VOICE_ONLY__"&&/(以后叫我|改叫我|叫我|call me)/i.test(text)
-  ?extractName(text):null;
- if(awaitingName||rename){
-  const name=text==="__VOICE_ONLY__"?null:extractName(text);
-  if(name){
-   awaitingName=false;visitorName=name;
-   saveProfile({name:name});
-   busy=true;stopRecognition();
-   const ack=(NAME_ACK[langKey()]||NAME_ACK.en)(name);
-   history=history.slice(-10).concat([{role:"visitor",text:text},{role:"nebula",text:ack}]);
-   setSubtitle(ack);addRipple(1.2);
-   busy=false;
-   speak(ack,finishTurn);
-   return;
-  }
-  if(awaitingName){
-   nameAttempts+=1;
-   if(nameAttempts<2){
-    busy=true;stopRecognition();
-    const again=isZh()?"我没听清你的名字，再慢慢说一次好吗？比如：我叫小明。"
-                      :"I did not catch your name. Say it once more, slowly — for example: my name is Sam.";
-    setSubtitle(again);
-    busy=false;
-    speak(again,finishTurn);
-    return;
-   }
-   awaitingName=false;
-  }
- }
- if(text!=="__VOICE_ONLY__"){
-  const kw=keywordEmotion(text);
-  if(kw)setEmotion(kw);
-  const spokenThing=scanThing(text);
-  if(spokenThing)morphInto(spokenThing);
- }
- busy=true;stopRecognition();
- setStatus("thinking");addRipple(1.2);
- history=history.slice(-10).concat([{role:"visitor",text:text}]);
- try{
-  const resp=await fetch("/api/respond",{
-   method:"POST",headers:{"content-type":"application/json"},
-   body:JSON.stringify({
-    utterance:text,language:language,emotion:emotion,
-    history:history.slice(0,-1),returning:returning,
-    lastEmotion:lastEmotion,voiceprintMatch:voiceprintMatch,
-    visitorName:visitorName})});
-  if(!resp.ok)throw new Error("respond "+resp.status);
-  const result=await resp.json();
-  if(result.thing)morphInto(String(result.thing));
-  if(result.mood)mood=result.mood;
-  history=history.slice(-11).concat([{role:"nebula",text:result.reply}]);
-  setSubtitle(result.reply);
-  busy=false;
-  speak(result.reply,finishTurn);
- }catch(e){
-  busy=false;
-  const fallback=isZh()?"信号有点弱，但我还在听。你慢慢说。"
-                       :"The signal is faint, but I am still listening.";
-  setSubtitle(fallback);
-  speak(fallback,finishTurn);
- }
-}
-
-/* ===== entry: microphone requested once per explicit tap =====
-   requestMic() is the only getUserMedia(audio) call site. Concurrent taps
-   share one in-flight promise; a refusal latches micDenied and only the
-   explicit 再次开启麦克风 button (userInitiated) may ask again. */
-async function requestMic(userInitiated){
- if(micStream&&micGranted)return micStream;
- if(micRequest)return micRequest;
- if(micDenied&&!userInitiated)throw new Error("mic-denied-latched");
- if(userInitiated)micDenied=false;
- micRequest=(async()=>{
-  const stream=await navigator.mediaDevices.getUserMedia({
-   audio:{echoCancellation:true,noiseSuppression:true}});
-  micStream=stream;micGranted=true;voiceStopped=false;
-  const Ctor=window.AudioContext||window.webkitAudioContext;
-  if(Ctor){
-   if(!audioCtx)audioCtx=new Ctor();
-   try{await audioCtx.resume()}catch(e){}
-   const source=audioCtx.createMediaStreamSource(micStream);
-   analyser=audioCtx.createAnalyser();
-   analyser.fftSize=2048;
-   analyser.smoothingTimeConstant=0.72;
-   source.connect(analyser);
-  }
-  await refreshMicPermState();
-  return stream;
- })();
- try{return await micRequest}
- catch(e){micDenied=true;micGranted=false;throw e}
- finally{micRequest=null}
-}
-async function requestCameraOnce(){
- if(camStream||camDenied)return;
- try{
-  camStream=await navigator.mediaDevices.getUserMedia({video:true});
-  const v=$("cam");v.srcObject=camStream;v.style.display="block";
-  cameraOn=true;
- }catch(e){camDenied=true;cameraOn=false}
-}
-async function resumeVoice(){
- /* Explicit 重新开启语音 tap: the one place a fresh request is allowed
-    after 关闭语音 stopped the tracks. No greeting replay. */
- if(entering)return;
- entering=true;render();
- try{
-  await requestMic(true);
- }catch(e){
-  entering=false;gateOpen=true;setPhase("denied");render();return;
- }
- entering=false;gateOpen=false;
- setSubtitle("");
- startRecognition(true);
- render();
-}
-async function enter(userInitiated){
- if(entering||phase==="live")return;
- /* Welcome FIRST, synchronously inside the click, before any await:
-    mic/camera/geolocation waits used to outlive the click's user
-    activation, so the browser silently blocked the greeting. Language
-    for the greeting comes from the timezone (instant); geolocation may
-    still refine the language for later replies. */
- primeSpeech();
- language=detectLanguage();applyI18n();
- const profile=loadProfile();
- const visits=typeof profile.visits==="number"?profile.visits:0;
- if(typeof profile.name==="string"&&profile.name.trim())
-  visitorName=profile.name.trim().slice(0,24);
- if(Array.isArray(profile.features)&&profile.features.every(v=>typeof v==="number"))
-  storedProfile=profile.features;
- if(["calm","happy","tense","sad","excited"].includes(profile.lastEmotion))
-  lastEmotion=profile.lastEmotion;
- let greeting=GREETINGS[langKey()]||GREETINGS.en;
- if(visits>=1&&(storedProfile||visitorName)){
-  returning=true;
-  const ret=RETURN_GREETINGS[langKey()]||RETURN_GREETINGS.en;
-  greeting=(lastEmotion==="sad"||lastEmotion==="tense")?ret.low
-   :(lastEmotion==="happy"||lastEmotion==="excited")?ret.happy:ret.generic;
- }
- if(returning&&visitorName){
-  const n=visitorName;
-  greeting=greeting
-   .replace("你又回来了","你又回来了，"+n)
-   .replace("You are back","You are back, "+n)
-   .replace("また来てくれましたね",n+"さん、また来てくれましたね")
-   .replace("다시 오셨네요",n+"님, 다시 오셨네요")
-   .replace("Has vuelto","Has vuelto, "+n)
-   .replace("Vous êtes de retour","Vous êtes de retour, "+n)
-   .replace("Você voltou","Você voltou, "+n)
-   .replace("Du bist zurück","Du bist zurück, "+n);
- }
- document.documentElement.lang=language;
- setSubtitle(greeting);
- transitioning=true;transitionStart=performance.now();
- addRipple(1.6);
- setTimeout(()=>addRipple(1.2),500);
- let greetingDone=false,entryReady=false,asked=false;
- const maybeAsk=()=>{
-  if(asked||!greetingDone||!entryReady||voiceStopped)return;
-  asked=true;
-  if(!visitorName){
-   awaitingName=true;nameAttempts=0;
-   const ask=NAME_ASK[langKey()]||NAME_ASK.en;
-   setSubtitle(ask);
-   speak(ask,finishTurn);
-  }else finishTurn();
- };
- speak(greeting,()=>{greetingDone=true;maybeAsk()});
- entering=true;render();
- try{
-  await requestMic(userInitiated);
- }catch(e){
-  entering=false;gateOpen=true;transitioning=false;
-  setPhase("denied");
-  return;
- }
- if(cameraWanted)await requestCameraOnce();
- try{
-  const coords=await new Promise(resolve=>{
-   if(!("geolocation" in navigator))return resolve(null);
-   const timer=setTimeout(()=>resolve(null),4000);
-   navigator.geolocation.getCurrentPosition(
-    pos=>{clearTimeout(timer);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude})},
-    ()=>{clearTimeout(timer);resolve(null)},
-    {timeout:3500,maximumAge:600000});
-  });
-  const detected=(coords&&languageFromCoords(coords.lat,coords.lon))||detectLanguage();
-  if(detected&&detected!==language){language=detected;applyI18n()}
- }catch(e){}
- entering=false;
- phase="live";
- setTimeout(()=>{transitioning=false;gateOpen=false;render()},2600);
- document.querySelectorAll("header,footer,#centre").forEach(el=>el.classList.add("enter-rise"));
- saveProfile({visits:visits+1,language:language});
- document.documentElement.lang=language;
- if(!recogSupported&&!failedSpeak)
-  setVoiceHint(isZh()?"直接说话，我录下来转成文字听你说。"
-                     :"Just speak — I record and transcribe your words.");
- render();
- entryReady=true;maybeAsk();
-}
-$("enterBtn").onclick=()=>{enter(true)};
-$("retryMic").onclick=()=>{enter(true)};
-$("camToggle").onclick=()=>{cameraWanted=!cameraWanted;render()};
-$("enterTop").onclick=()=>{
- if(phase!=="live"){primeSpeech();gateOpen=true;render()}
- else if(status==="off"){resumeVoice()}
- else stopVoice();
-};
-$("scene").addEventListener("pointerdown",()=>{
- addRipple(1);
- primeSpeech();
- if(failedSpeak&&!speaking){
-  const retry=failedSpeak;failedSpeak=null;
-  speak(retry.text,retry.onDone);
- }
- /* Tapping the nebula never re-requests the microphone; only the
-    explicit 重新开启语音 button does. */
-});
-if("speechSynthesis" in window){
- speechSynthesis.getVoices();
- speechSynthesis.onvoiceschanged=()=>{if(!speaking)pickVoice()};
-}
-
-/* ===== clocks, voice level, online visitor count / server uptime ===== */
-const pad2=v=>String(Math.floor(v)).padStart(2,"0");
-function tick(){
- if(phase==="live")elapsed+=1;
- levelPct=Math.round(level*100);
- $("voiceBarFill").style.width=(phase==="live"?Math.max(4,levelPct):4)+"%";
- $("voicePct").textContent=phase==="live"?levelPct+"%":"—";
- $("sessionTime").textContent=[elapsed/3600,(elapsed/60)%60,elapsed%60].map(pad2).join(" : ");
- try{
-  $("localTime").textContent=new Intl.DateTimeFormat(language,{
-   hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
- }catch(e){}
- const zone=(Intl.DateTimeFormat().resolvedOptions().timeZone||"").split("/").pop().replace(/_/g," ");
- $("localZone").textContent=" LOCAL TIME"+(zone?" · "+zone:"");
- if(serverBorn){
-  const s=Math.floor((Date.now()-serverBorn)/1000);
-  $("serverUptime").textContent=pad2(s/3600)+":"+pad2((s/60)%60)+":"+pad2(s%60);
- }
-}
-setInterval(tick,1000);tick();
-let vid="v";
-try{
- vid=localStorage.getItem("tw-id")||("v"+Math.random().toString(36).slice(2));
- localStorage.setItem("tw-id",vid);
-}catch(e){}
-fetch("/api/visit?id="+encodeURIComponent(vid)).then(r=>r.json()).then(d=>{
- visitors=d.visitors;serverBorn=Date.now()-d.uptime;
- $("serverMeta").firstElementChild.textContent=ui().visitor(visitors);
-}).catch(()=>{});
-/* Presence: current region + global talking counts. Region is derived
-   locally from timezone/language only — no coordinates are sent/stored.
-   Counts include this visitor, so they are never 0 while on the page. */
-function regionInfo(){
- const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone||"");
- const map=[[/Asia\/(Shanghai|Urumqi|Hong_Kong|Taipei|Chongqing|Harbin|Kashgar|Macau)/,"中国"],
-  [/Asia\/Tokyo/,"日本"],[/Asia\/Seoul/,"韩国"],[/Europe\/Madrid/,"西班牙"],
-  [/Europe\/Paris/,"法国"],[/Europe\/Berlin/,"德国"],[/Europe\/Lisbon/,"葡萄牙"],
-  [/America\/(Mexico_City|Bogota|Lima|Santiago|Buenos_Aires)/,"拉丁美洲"],
-  [/America\/Sao_Paulo/,"巴西"],[/^(America|Europe\/London|Australia)/,"英语区"]];
- for(const [re,label] of map)if(re.test(tz))return{key:label,label};
- const lang=langKey();
- const byLang={zh:"中国",ja:"日本",ko:"韩国",es:"西班牙语区",fr:"法语区",de:"德语区",pt:"葡萄牙语区",en:"英语区"};
- const label=byLang[lang]||"当前区域";
- return{key:label,label};
-}
-function applyPresence(d){
- if(d&&typeof d.global==="number")presenceGlobal=Math.max(1,d.global);
- if(d&&typeof d.regionCount==="number")presenceRegion=Math.max(1,d.regionCount);
- if(presenceRegion>presenceGlobal)presenceGlobal=presenceRegion;
- const el=$("regionPresence");
- el.firstChild.textContent=ui().region(presenceLabel,presenceRegion);
- if(panel==="全球信号")render();
-}
-function heartbeatPresence(){
- const region=regionInfo();presenceLabel=region.label;
- fetch("/api/presence",{method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({id:vid,region:region.key})})
-  .then(r=>r.json()).then(applyPresence).catch(()=>applyPresence(null));
-}
-heartbeatPresence();
-setInterval(heartbeatPresence,15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)heartbeatPresence()});
-window.addEventListener("pagehide",()=>{stopRecognition();stopTracks()});
-applyI18n();
-loadProfile(); /* migrate old tw-name/tw-mood into tryworld-voiceprint early */
-render();
+requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
