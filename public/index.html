@@ -2235,6 +2235,18 @@ function micConstraints(){
   return {audio:{echoCancellation:true,noiseSuppression:false,
     autoGainControl:true,channelCount:{ideal:1},sampleRate:{ideal:48000}}};
 }
+var micPromise=null;
+function ensureMic(){
+  var tr=micStream&&micStream.getAudioTracks()[0];
+  if(tr&&tr.readyState==="live") return Promise.resolve(micStream);
+  if(micPromise) return micPromise;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+    return Promise.reject(new Error("no mic"));
+  micPromise=navigator.mediaDevices.getUserMedia(micConstraints())
+    .then(function(stream){ setupMic(stream); return stream; })
+    .catch(function(e){ micPromise=null; throw e; });
+  return micPromise;
+}
 function setupMic(stream){
   micStream=stream; recStream=stream;
   try{ var tr=stream.getAudioTracks()[0];
@@ -2456,8 +2468,9 @@ function uploadRec(blob){
   if(blob.size<2000){ if(S.entered&&!S.speaking) startListening(); return; }
   /* not thinking yet: first the words land on the right of the
      dialogue, only then does the nebula start to think */
-  recUploading=true; setMode("listening");
-  hint(LOC.lang.indexOf("zh")===0?"听到了…":"Got it…");
+  recUploading=true; S.listening=false;
+  showCaption("…","user",true);
+  setMode("thinking");
   fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
     {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
   .then(function(r){ if(!r.ok) throw new Error("stt "+r.status); return r.json(); })
@@ -2465,12 +2478,19 @@ function uploadRec(blob){
     recUploading=false;
     var t=String(d.text||"").trim();
     if(t) handleUtterance(t);
-    else if(S.entered&&!S.speaking) startListening();
+    else{ if(interimLine&&interimLine.parentNode) interimLine.parentNode.removeChild(interimLine);
+      interimLine=null; setMode("listening");
+      hint(LOC.lang.indexOf("zh")===0?"没听清，再说一次":"I didn't catch that — say it again");
+      if(S.entered&&!S.speaking) startListening(); }
   })
   .catch(function(){
     recUploading=false;
-    if(SR&&S.entered&&!S.speaking) startBrowserRecog();
-    else if(S.entered&&!S.speaking) setTimeout(startListening,1500);
+    if(interimLine&&interimLine.parentNode) interimLine.parentNode.removeChild(interimLine);
+    interimLine=null; setMode("listening");
+    hint(LOC.lang.indexOf("zh")===0?"没听清，再说一次":"I didn't catch that — say it again");
+    /* never fall back to SpeechRecognition while we hold the mic:
+       restarting it re-prompts for permission on Android */
+    if(S.entered&&!S.speaking) setTimeout(startListening,800);
   });
 }
 function startListening(){
@@ -2496,8 +2516,9 @@ function startBrowserRecog(){
     };
     recog.onerror = function(ev){
       S.listening=false;
-      if(ev.error==="not-allowed"||ev.error==="service-not-allowed")
-        hint("没拿到麦克风，检查一下浏览器权限");
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+        recogWanted=false;
+        hint("没拿到麦克风，检查一下浏览器权限"); }
     };
     recog.onend = function(){
       S.listening=false;
@@ -2856,13 +2877,8 @@ document.getElementById("enterMic").addEventListener("click", function(){
       }else sayWelcome();
     });
   };
-  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia(micConstraints())
-      .then(function(stream){ setupMic(stream); proceed(); })
-      .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
-  }else{
-    hint("这个浏览器不支持麦克风，换个浏览器试试");
-  }
+  ensureMic().then(proceed)
+    .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
 });
 var constBtn=document.getElementById("constBtn");
 function setConstellations(on){
@@ -2909,11 +2925,9 @@ document.getElementById("talkBtn").addEventListener("click", function(){
     if(synth) synth.cancel();
     if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} }
     S.speaking=false;
-    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !micStream){
-      navigator.mediaDevices.getUserMedia(micConstraints()).then(function(stream){
-        setupMic(stream); startListening();
-      }).catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
-    }else startListening();
+    ensureMic().then(function(){ startListening(); })
+      .catch(function(){ if(SR) startBrowserRecog();
+        else hint("没拿到麦克风，检查一下浏览器权限"); });
   }
 });
 var soundBtn=document.getElementById("soundBtn");

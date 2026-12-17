@@ -1022,7 +1022,7 @@ let hfRotate = 0;
 async function serverTranscribe(audio, type, ext, lang) {
   const errors = [];
   if (process.env.HF_STT !== "0") {
-    const rounds = envInt("HF_STT_ROUNDS", 2, 1, 4);
+    const rounds = envInt("HF_STT_ROUNDS", 3, 1, 5);
     for (let round = 0; round < rounds; round++) {
       if (round) await new Promise((r) => setTimeout(r, 1500));
       for (let i = 0; i < HF_STT_ENDPOINTS.length; i++) {
