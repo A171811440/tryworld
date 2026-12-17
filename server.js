@@ -906,14 +906,19 @@ async function breezeTts(text, langKey) {
   throw new Error(errors.join("; "));
 }
 async function serverTts(text, langKey) {
+  /* owner's principle: never spend money — free/no-check-in first,
+     check-in quota second, purely mechanical last.
+     1. Microsoft Edge Yunxi natural (free, no check-in)
+     2. BreezeBlue (daily check-in credits)
+     3. Kokoro (mechanical), then Google / key as last resorts */
   const errors = [];
-  if (process.env.BREEZEBLUE_API_KEY) {
-    try { return { buf: await breezeTts(text, langKey), engine: "breezeblue" }; }
-    catch (e) { errors.push("breeze: " + e.message); }
-  }
   if (process.env.EDGE_TTS !== "0") {
     try { return { buf: await edgeTts(text, langKey), engine: "edge" }; }
     catch (e) { errors.push("edge: " + e.message); }
+  }
+  if (process.env.BREEZEBLUE_API_KEY) {
+    try { return { buf: await breezeTts(text, langKey), engine: "breezeblue" }; }
+    catch (e) { errors.push("breeze: " + e.message); }
   }
   if (process.env.TTSAI_TTS !== "0") {
     try { return { buf: await ttsAiTts(text, langKey), engine: "ttsai-kokoro" }; }
@@ -1159,8 +1164,9 @@ const server = http.createServer(async (req, res) => {
         hfTokenConfigured: !!process.env.HF_TOKEN,
         sttModel: process.env.STT_MODEL || "whisper-large-v3",
         ttsConfigured: true,
-        ttsEngine: (process.env.BREEZEBLUE_API_KEY ? "breezeblue>" : "") +
-          "edge-yunxi>ttsai-kokoro>google>key",
+        ttsEngine: "edge-yunxi>" +
+          (process.env.BREEZEBLUE_API_KEY ? "breezeblue>" : "") +
+          "ttsai-kokoro>google>key",
         breezeConfigured: !!process.env.BREEZEBLUE_API_KEY,
         breezeVoice: process.env.BREEZEBLUE_VOICE_ID ||
           (breezeVoiceCache.get("zh") || {}).voiceId || "auto:zh-male-young",
