@@ -131,7 +131,8 @@
     94%{opacity:.96; transform:translateX(-1px)}
     96%{opacity:.88}
   }
-  #hint{position:fixed; z-index:5; left:0; right:0; bottom:calc(50px + var(--bottom));
+  /* hint line (e.g. 说吧，我在听): centred directly above the voiceprint */
+  #hint{position:fixed; z-index:5; left:0; right:0; bottom:calc(46px + var(--bottom));
     padding:0 24px; text-align:center; pointer-events:none;
     font-size:9px; letter-spacing:.28em; text-indent:.28em; color:var(--faint);
     text-shadow:0 1px 16px rgba(0,0,0,.9);
@@ -202,7 +203,9 @@
     font-size:11px; line-height:1.7;
     letter-spacing:.1em; text-indent:.1em; color:rgba(226,224,255,.50);
     text-shadow:0 1px 14px rgba(0,0,0,.88)}
-  #knockToast{position:fixed; z-index:6; left:50%; top:calc(142px + env(safe-area-inset-top,0px));
+  /* knock toast: top edge flush with the right control rail's top
+     (rail: bottom 76px + 228px tall), below the nebula, clear of it */
+  #knockToast{position:fixed; z-index:6; left:50%; top:calc(100dvh - 304px - var(--bottom));
     transform:translate(-50%,-6px); max-width:calc(100vw - 44px);
     text-align:center; line-height:1.9; white-space:nowrap;
     font-size:10px; letter-spacing:.22em; text-indent:.22em; color:var(--muted);
@@ -246,7 +249,7 @@
     .ctaRow{margin-top:18px}
     #dialogue{bottom:calc(58px + var(--bottom)); width:calc(100vw - 96px); margin-left:-20px; gap:9px}
     .dline{max-width:74%; font-size:12.5px}
-    #hint{bottom:calc(44px + var(--bottom))}
+    #hint{bottom:calc(40px + var(--bottom))}
     .controls{bottom:calc(88px + var(--bottom))}
     .ctl{width:34px;height:34px}
     #weatherSim{bottom:calc(88px + var(--bottom))}
@@ -255,7 +258,7 @@
     #skyName.dim{font-size:12px}
     #skyName.focused{font-size:15px; letter-spacing:.24em; text-indent:.24em}
     #skySub{margin-top:4px; font-size:10.5px; letter-spacing:.08em; text-indent:.08em}
-    #knockToast{top:calc(160px + env(safe-area-inset-top,0px)); font-size:9.5px; letter-spacing:.18em; text-indent:.18em; white-space:normal}
+    #knockToast{top:calc(100dvh - 316px - var(--bottom)); font-size:9.5px; letter-spacing:.18em; text-indent:.18em; white-space:normal}
   }
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important; transition-duration:.01s!important}
