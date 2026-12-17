@@ -842,19 +842,21 @@ async function serverTts(text, langKey) {
       (STT_BASE_URL / STT_MODEL), for when a working key exists.
    Kilo/OpenRouter free audio models were tested and rejected: the
    gateway strips audio (audio_tokens=0) and the model hallucinates. */
-async function hfStt(audio) {
-  const space = process.env.HF_STT_SPACE || "openai-whisper";
-  const api = process.env.HF_STT_API || "predict";
+async function hfStt(audio, space, api) {
+  space = space || process.env.HF_STT_SPACE || "openai-whisper";
+  api = api || process.env.HF_STT_API || "predict";
   const base = "https://" + space + ".hf.space/gradio_api";
+  const auth = process.env.HF_TOKEN
+    ? { authorization: "Bearer " + process.env.HF_TOKEN } : {};
   const form = new FormData();
   form.append("files", new Blob([audio], { type: "audio/mpeg" }), "voice.mp3");
   const up = await fetchTimeout(base + "/upload",
-    { method: "POST", body: form }, 30000);
+    { method: "POST", body: form, headers: auth }, 30000);
   if (!up.ok) throw new Error("hf upload " + up.status);
   const paths = await up.json();
   if (!Array.isArray(paths) || !paths[0]) throw new Error("hf upload empty");
   const call = await fetchTimeout(base + "/call/" + api, {
-    method: "POST", headers: { "content-type": "application/json" },
+    method: "POST", headers: { "content-type": "application/json", ...auth },
     body: JSON.stringify({ data: [
       { path: paths[0], orig_name: "voice.mp3", mime_type: "audio/mpeg",
         meta: { _type: "gradio.FileData" } },
@@ -865,7 +867,8 @@ async function hfStt(audio) {
   const { event_id: eventId } = await call.json();
   if (!eventId) throw new Error("hf no event_id");
   const stream = await fetchTimeout(
-    base + "/call/" + api + "/" + encodeURIComponent(eventId), {}, 90000);
+    base + "/call/" + api + "/" + encodeURIComponent(eventId),
+    { headers: auth }, 90000);
   if (!stream.ok || !stream.body) throw new Error("hf stream " + stream.status);
   const reader = stream.body.getReader();
   const decoder = new TextDecoder();
@@ -881,7 +884,14 @@ async function hfStt(audio) {
       if (line.startsWith("event:")) event = line.slice(6).trim();
       else if (line.startsWith("data:")) {
         const data = line.slice(5).trim();
-        if (event === "error") throw new Error("hf space error");
+        if (event === "error") {
+          let detail = data.slice(0, 160);
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed && parsed.error) detail = String(parsed.error).slice(0, 160);
+          } catch (e) { /* data:null = anonymous ZeroGPU quota */ }
+          throw new Error("hf space error: " + detail);
+        }
         if (event === "complete") {
           const parsed = JSON.parse(data);
           const text = Array.isArray(parsed) ? String(parsed[0] || "") : "";
@@ -908,12 +918,34 @@ async function openAiStt({ base, apiKey, model, audio, type, ext, lang }) {
   if (!text) throw new Error("stt empty");
   return text;
 }
+/* Anonymous HF ZeroGPU quota is per-IP and sporadic: in production
+   testing 2026-12-17 the same clip succeeded ~1 in 3 calls, failing
+   fast with event:error data:null. Rotate across three Whisper
+   endpoints (two Spaces) with a short pause between rounds; a single
+   visitor sentence then usually lands within ~2 rounds. HF_TOKEN, if
+   the owner ever sets one, is sent as Authorization and lifts quota. */
+const HF_STT_ENDPOINTS = [
+  ["openai-whisper", "predict"],
+  ["hf-audio-whisper-large-v3", "transcribe_1"],
+  ["hf-audio-whisper-large-v3", "transcribe"],
+];
+let hfRotate = 0;
 async function serverTranscribe(audio, type, ext, lang) {
   const errors = [];
   if (process.env.HF_STT !== "0") {
-    try {
-      return { text: await hfStt(audio), engine: "hf-whisper", model: "whisper-large-v3" };
-    } catch (e) { errors.push("hf: " + e.message); }
+    const rounds = envInt("HF_STT_ROUNDS", 2, 1, 4);
+    for (let round = 0; round < rounds; round++) {
+      if (round) await new Promise((r) => setTimeout(r, 1500));
+      for (let i = 0; i < HF_STT_ENDPOINTS.length; i++) {
+        const [space, api] = HF_STT_ENDPOINTS[(hfRotate + i) % HF_STT_ENDPOINTS.length];
+        try {
+          const text = await hfStt(audio, space, api);
+          hfRotate = (hfRotate + i + 1) % HF_STT_ENDPOINTS.length;
+          return { text, engine: "hf-whisper", model: "whisper-large-v3" };
+        } catch (e) { errors.push("hf/" + space + "/" + api + ": " + e.message); }
+      }
+    }
+    hfRotate = (hfRotate + 1) % HF_STT_ENDPOINTS.length;
   }
   if (process.env.OVH_STT !== "0") {
     const ovhBase = process.env.OVH_STT_BASE_URL ||
@@ -1019,9 +1051,29 @@ const server = http.createServer(async (req, res) => {
           }
           chunks.push(c);
         }
-        const audio = Buffer.concat(chunks);
+        let audio = Buffer.concat(chunks);
+        /* Frontend sends the raw blob; also accept multipart/form-data
+           (curl -F file=@x.mp3) by extracting the file part, otherwise
+           the multipart wrapper bytes corrupt the audio for Whisper. */
+        const rawType = String(req.headers["content-type"] || "");
+        if (/^multipart\/form-data/i.test(rawType)) {
+          const boundary = (/boundary=(.+)$/.exec(rawType) || [])[1];
+          if (boundary) {
+            const parts = audio.toString("latin1").split("--" + boundary.trim());
+            let best = null;
+            for (const part of parts) {
+              const headEnd = part.indexOf("\r\n\r\n");
+              if (headEnd < 0) continue;
+              let body = part.slice(headEnd + 4);
+              if (body.endsWith("\r\n")) body = body.slice(0, -2);
+              if (!best || body.length > best.length) best = body;
+            }
+            if (best) audio = Buffer.from(best, "latin1");
+          }
+        }
         if (audio.length < 1000) return sendJson(res, 400, { error: "audio too small" });
-        const type = String(req.headers["content-type"] || "audio/webm").split(";")[0];
+        const type = rawType.split(";")[0].startsWith("audio/")
+          ? rawType.split(";")[0] : "audio/mpeg";
         const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg"
           : type.includes("mpeg") ? "mp3" : "webm";
         const lang = (u.searchParams.get("language") || "zh-CN").split("-")[0];
@@ -1029,7 +1081,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, out);
       } catch (e) {
         console.error("transcribe failed:", e.message);
-        return sendJson(res, 502, { error: "transcribe failed" });
+        return sendJson(res, 502, { error: "transcribe failed",
+          detail: String(e.message || "").slice(0, 300) });
       } finally { release(); }
     }
     if (u.pathname === "/api/tts" && req.method === "POST") {
