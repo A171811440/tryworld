@@ -2069,6 +2069,22 @@ function drawMeteors(now,dt){
   }
 }
 
+/* a asked-for meteor shower: real streaks with tails across the
+   sky for a while, then the real weather takes back over */
+var meteorShowerToken=0;
+function triggerMeteorShower(){
+  var token=++meteorShowerToken;
+  setWeatherSim("meteor",true);
+  WEATHER.meteor=Math.max(WEATHER.meteor,0.85);
+  for(var i=0;i<6;i++) setTimeout(function(){
+    spawnMeteor(performance.now(),true);
+  },i*220);
+  setTimeout(function(){
+    if(token===meteorShowerToken && WEATHER.sim==="meteor")
+      setWeatherSim(null,true);
+  },12000);
+}
+
 /* palette sprites, regenerated when warmth bucket changes */
 var sprites = [], spriteWarmth = -1;
 function lerp(a,b,t){ return a+(b-a)*t; }
@@ -2234,7 +2250,8 @@ function drawShape(g, word){
     for(var i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]); g.closePath(); g.fill(); }
   function hole(fn){ g.save(); g.globalCompositeOperation="destination-out"; fn(); g.restore();
     g.fillStyle="#fff"; g.strokeStyle="#fff"; }
-  var key=null, keys=["雪花","爱心","月亮","星星","太阳","大海","海洋","星","月","心","花","雪","山","海","云","树","猫","狗","鸟","鱼","雨","风"];
+  var key=null, keys=["雪花","爱心","月亮","星星","太阳","大海","海洋","星","月","心","花","雪","山","海","云","树","猫","狗","鸟","鱼","雨","风"]
+    .sort(function(a,b){ return b.length-a.length; }); /* longest word wins */
   for(var i=0;i<keys.length;i++) if(word.indexOf(keys[i])>=0){ key=keys[i]; break; }
   if(!key) return false;
   if(key==="星星"||key==="星"){
@@ -2328,6 +2345,9 @@ function drawShape(g, word){
   return true;
 }
 function morphToWord(word, forceText){
+  /* 流星雨/流星 is a sky event, never the rain shape: longest
+     compound wins over 雨/星 */
+  if(!forceText && /流星雨|流星/.test(word)){ triggerMeteorShower(); return; }
   var cv = document.createElement("canvas"); cv.width=420; cv.height=210;
   var g = cv.getContext("2d");
   var isShape = !forceText && drawShape(g, word);
@@ -2930,9 +2950,12 @@ function hint(t){
 }
 
 /* ---------------- the mind (local, gentle) ---------------- */
-var SHAPE_WORDS=["雪花","爱心","月亮","星星","太阳","大海","海洋","山","花","猫","狗","心","家","北京","雪","雨","风","云","树","鸟","鱼","梦","光","妈妈","爸爸","朋友","夏天","冬天","春天","秋天","咖啡","书","歌"];
+var SHAPE_WORDS=["流星雨","流星","雪花","爱心","月亮","星星","太阳","大海","海洋","山","花","猫","狗","心","家","北京","雪","雨","风","云","树","鸟","鱼","梦","光","妈妈","爸爸","朋友","夏天","冬天","春天","秋天","咖啡","书","歌"];
 function detectShape(text){
-  for(var i=0;i<SHAPE_WORDS.length;i++) if(text.indexOf(SHAPE_WORDS[i])>=0) return SHAPE_WORDS[i];
+  /* longest compound first: 流星雨 must not match 雨, 雪花 not 雪,
+     爱心 not 心, 月亮 not 月, 星星 not 星, 大海/海洋 not 海 */
+  var words=SHAPE_WORDS.slice().sort(function(a,b){ return b.length-a.length; });
+  for(var i=0;i<words.length;i++) if(text.indexOf(words[i])>=0) return words[i];
   return null;
 }
 function feelEmotion(text){
