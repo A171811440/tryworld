@@ -2386,7 +2386,10 @@ function startRecorder(){
 }
 function uploadRec(blob){
   if(blob.size<2000){ if(S.entered&&!S.speaking) startListening(); return; }
-  recUploading=true; setMode("thinking");
+  /* not thinking yet: first the words land on the right of the
+     dialogue, only then does the nebula start to think */
+  recUploading=true; setMode("listening");
+  hint(LOC.lang.indexOf("zh")===0?"听到了…":"Got it…");
   fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
     {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
   .then(function(r){ if(!r.ok) throw new Error("stt "+r.status); return r.json(); })
@@ -2632,14 +2635,19 @@ function extractName(text){
 }
 function handleUtterance(text){
   S.turn++;
+  var turn=S.turn;
   var vpRecognized=finalizeVoiceprint();
+  /* your words first, settled on the right; the thinking motion
+     follows a beat later, unless the reply is already speaking */
   showCaption(text,"user");
   addSentenceStars(text,"user",true);
   var shape = detectShape(text);
   if(shape) setTimeout(function(){ morphToWord(shape); }, 500);
   var emotion = feelEmotion(text);
-  setMode("thinking");
   hint("");
+  setTimeout(function(){
+    if(S.entered && S.turn===turn && !S.speaking) setMode("thinking");
+  },320);
   function deliver(reply){
     speak(reply, function(){
       addSentenceStars(reply,"nebula",true);
@@ -2708,8 +2716,35 @@ function handleUtterance(text){
   .catch(function(){ deliver(replyFor(text,emotion)); });
 }
 
+/* ---------------- screen wake lock ----------------
+   Keep the phone screen awake while the page is open, so it never
+   dims or locks mid-conversation. The lock drops when the page is
+   backgrounded; coming back re-acquires it. Browsers without the
+   Wake Lock API simply skip this, silently. */
+var wakeLock=null, wakeLockWanted=true;
+function requestWakeLock(){
+  if(!wakeLockWanted||wakeLock||document.visibilityState!=="visible") return;
+  if(!navigator.wakeLock||!navigator.wakeLock.request) return;
+  try{
+    navigator.wakeLock.request("screen").then(function(lock){
+      if(!wakeLockWanted){ try{ lock.release(); }catch(e){} return; }
+      wakeLock=lock;
+      lock.addEventListener("release",function(){
+        if(wakeLock===lock) wakeLock=null;
+      });
+    }).catch(function(){ /* denied or unsupported: stay silent */ });
+  }catch(e){ /* stay silent */ }
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible") requestWakeLock();
+});
+/* some browsers only grant the lock after a user gesture */
+document.addEventListener("pointerdown",requestWakeLock);
+requestWakeLock();
+
 /* ---------------- entry / controls ---------------- */
 function enter(){
+  requestWakeLock();
   S.entered=true; document.body.classList.add("entered");
   startSignalArrivals();
   S.entryScale=0.66;
@@ -3143,7 +3178,7 @@ function frame(now){
     var bhInf=R*0.62*nebRecede;
     if(bhd2<bhInf*bhInf && bhd2>4 && morph<0.6){
       var bhd=Math.sqrt(bhd2), bhk=Math.pow(1-bhd/bhInf,2)*(1-morph);
-      var pull=bhk*(7+think*30), swirlAmt=bhk*(11+think*34);
+      var pull=bhk*(4.5+think*24), swirlAmt=bhk*(8+think*28);
       sx2+=bhdx/bhd*pull - bhdy/bhd*swirlAmt;
       sy2+=bhdy/bhd*pull + bhdx/bhd*swirlAmt;
     }
@@ -3170,48 +3205,67 @@ function frame(now){
   ctx.globalAlpha=1;
 
 
-  /* the black hole itself: black horizon, thin photon ring, and a
-     tilted accretion disc whose bright side turns slowly; infalling
-     sparks spiral in, faster and brighter while thinking */
+  /* the black hole itself, softened into the nebula's own palette:
+     a deep-indigo hush rather than a hard black disc, violet-blue
+     light bending around it, a whisper of pale gold in the disc;
+     infalling motes drift in, a little faster while thinking */
   (function(){
-    var discSpin=t*(0.55+think*1.5);
+    var discSpin=t*(0.36+think*1.1);
     ctx.globalCompositeOperation="lighter";
-    var bhGlow=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*4.6);
-    bhGlow.addColorStop(0,"rgba(255,196,150,"+((0.13+think*0.13)*nebDim)+")");
-    bhGlow.addColorStop(0.45,"rgba(190,160,255,"+((0.05+think*0.05)*nebDim)+")");
-    bhGlow.addColorStop(1,"rgba(160,150,255,0)");
+    var bhGlow=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*5.6);
+    bhGlow.addColorStop(0,"rgba(255,224,178,"+((0.07+think*0.07)*nebDim)+")");
+    bhGlow.addColorStop(0.35,"rgba(196,181,255,"+((0.06+think*0.05)*nebDim)+")");
+    bhGlow.addColorStop(0.7,"rgba(140,160,255,"+((0.03+think*0.03)*nebDim)+")");
+    bhGlow.addColorStop(1,"rgba(140,160,255,0)");
     ctx.fillStyle=bhGlow;
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*4.6,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*5.6,0,Math.PI*2); ctx.fill();
+    var discCols=["255,224,178","216,200,255","168,178,255"];
+    ctx.shadowBlur=bhR*0.9;
     for(var di=0;di<3;di++){
-      var dr=bhR*(1.55+di*0.42);
-      ctx.strokeStyle="rgba("+(255-di*22)+","+(205-di*28)+","+(160+di*30)+","+
-        ((0.30-di*0.08+think*0.16)*nebDim)+")";
-      ctx.lineWidth=bhR*(0.30-di*0.07);
+      var dr=bhR*(1.6+di*0.46);
+      ctx.shadowColor="rgba("+discCols[di]+",0.55)";
+      ctx.strokeStyle="rgba("+discCols[di]+","+
+        ((0.16-di*0.04+think*0.10)*nebDim)+")";
+      ctx.lineWidth=bhR*(0.20-di*0.045);
+      ctx.lineCap="round";
       ctx.beginPath();
       ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15,discSpin+di*1.15+Math.PI*1.45);
       ctx.stroke();
-      ctx.strokeStyle="rgba(255,230,205,"+((0.10+think*0.08)*nebDim)+")";
+      ctx.strokeStyle="rgba(230,225,255,"+((0.05+think*0.05)*nebDim)+")";
       ctx.beginPath();
       ctx.ellipse(bhx,bhy,dr,dr*0.36,-0.38,discSpin+di*1.15+Math.PI*1.55,discSpin+di*1.15+Math.PI*1.95);
       ctx.stroke();
     }
+    ctx.shadowBlur=0;
     for(var ii=0;ii<14;ii++){
-      var iph=((t*(0.10+think*0.16))+ii/14)%1;
+      var iph=((t*(0.07+think*0.12))+ii/14)%1;
       var ia=ii*2.399+iph*5.2*(1+think*0.6);
       var ir=bhR*(3.4-2.2*iph);
       var ix=bhx+Math.cos(ia)*ir, iy=bhy+Math.sin(ia)*ir*0.55;
-      ctx.globalAlpha=(0.15+0.65*iph)*(0.55+think*0.45)*nebDim;
-      ctx.fillStyle="#ffe6c8";
-      ctx.beginPath(); ctx.arc(ix,iy,0.8+iph*1.1,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=(0.10+0.45*iph)*(0.55+think*0.45)*nebDim;
+      ctx.fillStyle=ii%3===0?"#ffe0b2":"#d8ccff";
+      ctx.beginPath(); ctx.arc(ix,iy,0.7+iph*0.9,0,Math.PI*2); ctx.fill();
     }
     ctx.globalAlpha=1;
+    /* the hush at the centre: deep indigo, feathered at the edge so
+       it melts into the nebula instead of punching a hole in it */
     ctx.globalCompositeOperation="source-over";
-    ctx.fillStyle="rgba(2,2,8,0.96)";
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR,0,Math.PI*2); ctx.fill();
+    var bhCore=ctx.createRadialGradient(bhx,bhy,0,bhx,bhy,bhR*1.25);
+    bhCore.addColorStop(0,"rgba(10,9,30,0.92)");
+    bhCore.addColorStop(0.72,"rgba(24,20,58,0.78)");
+    bhCore.addColorStop(1,"rgba(40,36,92,0)");
+    ctx.fillStyle=bhCore;
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.25,0,Math.PI*2); ctx.fill();
     ctx.globalCompositeOperation="lighter";
-    ctx.strokeStyle="rgba(255,238,214,"+((0.55+think*0.30)*nebDim)+")";
-    ctx.lineWidth=1.1;
-    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.06,0,Math.PI*2); ctx.stroke();
+    ctx.shadowBlur=bhR*0.7;
+    ctx.shadowColor="rgba(255,224,178,0.6)";
+    ctx.strokeStyle="rgba(255,232,196,"+((0.34+think*0.20)*nebDim)+")";
+    ctx.lineWidth=0.9;
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.04,0,Math.PI*2); ctx.stroke();
+    ctx.shadowColor="rgba(168,178,255,0.5)";
+    ctx.strokeStyle="rgba(196,200,255,"+((0.16+think*0.12)*nebDim)+")";
+    ctx.beginPath(); ctx.arc(bhx,bhy,bhR*1.22,0,Math.PI*2); ctx.stroke();
+    ctx.shadowBlur=0;
   })();
 
   /* thinking, made visible: rings breathe out of the core and two
