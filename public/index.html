@@ -1225,7 +1225,7 @@ let recFallbackActive=false,recorder=null,recChunks=[],recSegOnset=0,recLastVoic
 function recMime(){const c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
  return c.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||"";}
 function startRecorderFallback(){
- if(recFallbackActive||voiceStopped||!micStream||!window.MediaRecorder||recFailures>=3)return false;
+ if(recFallbackActive||voiceStopped||!micStream||!window.MediaRecorder)return false; /* STT quota sporadic: never stop retrying */
  try{
   const mime=recMime();
   recorder=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined);
