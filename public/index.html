@@ -10,11 +10,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
+  /* Restrained layout system: one small faint type scale for every
+     corner, one letter-spacing, corners aligned on shared edges,
+     generous empty space — the nebula is the only protagonist. */
   :root{
-    --ink:#f2f0ff; --muted:rgba(226,224,255,.62); --faint:rgba(226,224,255,.38);
-    --line:rgba(226,224,255,.16); --glass:rgba(10,12,28,.42);
+    --ink:rgba(240,238,255,.90); --muted:rgba(226,224,255,.50); --faint:rgba(226,224,255,.32);
+    --line:rgba(226,224,255,.11); --glass:rgba(10,12,28,.16);
     --warm:#ffcf9e; --cool:#9fd8ff;
     --bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    --edge:40px; --track:.18em;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{height:100%}
@@ -23,145 +27,233 @@
     font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
     font-weight:300;
   }
-  #stage{position:fixed; inset:0; display:block; touch-action:none; cursor:grab}
-  #stage:active{cursor:grabbing}
+  #stage{position:fixed; inset:0; display:block; touch-action:none}
   .vignette{position:fixed; inset:0; pointer-events:none;
-    background:radial-gradient(ellipse 90% 75% at 50% 46%, transparent 55%, rgba(0,0,5,.55) 100%);}
-  .grain{position:fixed; inset:0; pointer-events:none; opacity:.05; mix-blend-mode:overlay;
+    background:radial-gradient(ellipse 92% 78% at 50% 46%, transparent 62%, rgba(0,0,5,.38) 100%);}
+  .grain{position:fixed; inset:0; pointer-events:none; opacity:.025; mix-blend-mode:overlay;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");}
 
-  /* ---------- chrome ---------- */
-  .chrome{position:fixed; z-index:5; transition:opacity 1.2s ease}
-  .brand{top:calc(20px + env(safe-area-inset-top,0px)); left:24px; font-size:13px; letter-spacing:.42em; color:var(--ink)}
-  .brand small{display:block; margin-top:6px; font-size:10px; letter-spacing:.3em; color:var(--faint)}
-  .status{top:calc(20px + env(safe-area-inset-top,0px)); right:24px; display:flex; align-items:center; gap:9px;
-    font-size:11px; letter-spacing:.28em; color:var(--muted)}
-  .status .dot{width:7px;height:7px;border-radius:50%;background:var(--cool);
-    box-shadow:0 0 12px 2px rgba(159,216,255,.7); transition:background .8s, box-shadow .8s}
-  body[data-mode="listening"] .status .dot{background:var(--warm); box-shadow:0 0 14px 3px rgba(255,207,158,.75)}
-  body[data-mode="speaking"] .status .dot{background:#ffb7d5; box-shadow:0 0 14px 3px rgba(255,183,213,.7)}
-  body[data-mode="thinking"] .status .dot{background:#c9b8ff; box-shadow:0 0 14px 3px rgba(201,184,255,.8); animation:pulse 1.1s ease-in-out infinite}
-  @keyframes pulse{50%{transform:scale(1.55)}}
-  .place{left:24px; bottom:calc(22px + var(--bottom)); font-size:10px; letter-spacing:.3em; color:var(--faint); line-height:2.05}
-  .place b{font-weight:400; color:var(--muted)}
-  .place .cityLine{font-size:11px; color:var(--ink); letter-spacing:.34em}
-  .place .cityLine .lockDot{display:inline-block; width:6px;height:6px;border-radius:50%; margin-right:9px;
-    background:var(--cool); box-shadow:0 0 10px 2px rgba(159,216,255,.65); vertical-align:1px;
+  /* ---------- chrome: four quiet corners on shared edges ---------- */
+  .chrome{position:fixed; z-index:5; transition:opacity 1.4s ease}
+  .brand{top:calc(36px + env(safe-area-inset-top,0px)); left:var(--edge); line-height:1;
+    font-family:"Noto Serif SC",serif; font-size:14px; letter-spacing:.42em; color:var(--ink); white-space:nowrap}
+  .lockDot{display:inline-block; width:5px;height:5px;border-radius:50%; margin-right:8px;
+    background:var(--cool); box-shadow:0 0 8px 1px rgba(159,216,255,.45); vertical-align:2px;
     animation:lockPulse 2.6s ease-in-out infinite}
   @keyframes lockPulse{50%{opacity:.35; transform:scale(.8)}}
-  .place .signalLine{display:flex; align-items:center; gap:6px}
-  .place .signalLine i{width:4px;height:4px;border-radius:50%;background:#cfeaff;opacity:.25;
-    animation:signalTwinkle 2.8s ease-in-out infinite}
-  .place .signalLine i:nth-child(2){animation-delay:.7s}
-  .place .signalLine i:nth-child(3){animation-delay:1.4s}
-  @keyframes signalTwinkle{50%{opacity:1; box-shadow:0 0 8px 2px rgba(159,216,255,.8)}}
-  .times{right:24px; bottom:calc(80px + var(--bottom)); text-align:right;
-    font-size:10px; letter-spacing:.3em; color:var(--faint); line-height:2.05;
-    font-variant-numeric:tabular-nums; opacity:0; transition:opacity 1.2s ease}
-  body.entered .times{opacity:1}
-  .times b{font-weight:400; color:var(--muted)}
+  /* the city beside the title on one line, a step dimmer than 星语 */
+  .brand .brandPlace{margin-left:18px; font-family:"Noto Sans SC",system-ui,sans-serif;
+    font-size:10.5px; font-weight:300; letter-spacing:var(--track); color:var(--muted)}
+  .brand .brandTemp{margin-left:8px; font-size:10.5px; letter-spacing:.06em;
+    color:var(--faint); font-variant-numeric:tabular-nums}
+  .brand .brandTemp:empty{display:none}
+  .times{top:calc(36px + env(safe-area-inset-top,0px)); right:var(--edge); text-align:right; line-height:1;
+    font-size:10.5px; letter-spacing:var(--track); color:var(--faint);
+    font-variant-numeric:tabular-nums}
+  .times b{font-weight:300; color:var(--muted)}
+  .times .session{opacity:0; transition:opacity 1.4s ease}
+  body.entered .times .session{opacity:1}
+  /* no status words: the waveform's own colour says who is speaking —
+     warm gold while it listens to you, pale violet-blue otherwise */
+  /* bottom group: coordinates lower-left as two lines, same-city signals
+     quiet in the middle, heading lower-right — all baseline-aligned */
+  /* one bottom row: coordinates left, the shortened waveform centred
+     between them and the heading right — all on one horizontal midline */
+  .bottomBar{left:var(--edge); right:var(--edge); bottom:calc(12px + var(--bottom));
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:32px;
+    font-size:9.5px; letter-spacing:var(--track); color:var(--faint); line-height:1.9;
+    white-space:nowrap; pointer-events:none}
+  .waveWrap{position:relative; display:flex; align-items:center; justify-content:center; min-width:0}
+  .place{position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%);
+    display:flex; align-items:center; justify-content:center; gap:18px; min-width:0;
+    transition:opacity .5s ease}
+  body:has(#hint.show) .place{opacity:0}
+  .place b{font-weight:300; color:var(--faint)}
+  .coords{display:flex; flex-direction:column; align-items:flex-start;
+    text-align:left; color:var(--faint);
+    font-variant-numeric:tabular-nums}
+  .enteredOnly{opacity:0; visibility:hidden; transition:opacity 1.4s ease}
+  body.entered .enteredOnly{opacity:1; visibility:visible}
+  .heading{display:none; text-align:right; justify-self:end}
+  body.entered .heading{display:block; animation:fadeIn 1.2s ease}
 
-  /* ---------- entry ---------- */
+  /* ---------- entry: title low, near the waveform, nebula owns the middle ---------- */
   #entry{position:fixed; z-index:6; left:0; right:0; bottom:0;
-    background:linear-gradient(to top, rgba(2,3,10,.88) 0%, rgba(2,3,10,.62) 46%, rgba(2,3,10,0) 100%);
-    padding:0 24px calc(44px + var(--bottom));
+    padding:0 24px calc(24px + var(--bottom));
     display:flex; flex-direction:column; align-items:center; text-align:center;
     transition:opacity 1.4s ease, transform 1.4s ease; pointer-events:none}
   #entry > *{pointer-events:auto}
-  body.entered #entry{opacity:0; transform:translateY(26px); pointer-events:none}
+  body.entered #entry{opacity:0; transform:translateY(18px); pointer-events:none}
   body.entered #entry > *{pointer-events:none}
   #entry h1{margin:0; font-family:"Noto Serif SC",serif; font-weight:300;
-    font-size:clamp(30px,5.4vw,54px); letter-spacing:.14em; line-height:1.35;
-    text-shadow:0 2px 40px rgba(0,0,0,.8)}
-  #entry p{margin:18px 0 0; max-width:520px; font-size:14px; line-height:2; letter-spacing:.12em; color:var(--muted)}
-  .ctaRow{display:flex; gap:14px; margin-top:34px; flex-wrap:wrap; justify-content:center}
+    font-size:clamp(26px,3vw,36px); letter-spacing:.2em; text-indent:.2em; line-height:1.6;
+    color:rgba(240,238,255,.92);
+    text-shadow:0 2px 36px rgba(0,0,0,.85)}
+  #entry p{margin:20px 0 0; font-size:12px; line-height:2.2; letter-spacing:var(--track); color:var(--muted);
+    text-shadow:0 1px 20px rgba(0,0,0,.9)}
+  .ctaRow{display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; justify-content:center}
   .cta{appearance:none; cursor:pointer; font:inherit; letter-spacing:.3em; text-indent:.3em;
-    padding:16px 34px; border-radius:999px; min-height:52px; font-size:14px;
-    transition:transform .35s ease, background .35s, border-color .35s, box-shadow .35s}
-  .cta.primary{color:#141126; border:1px solid transparent;
-    background:linear-gradient(120deg,#ffe3c2,#ffc9dd 55%,#bcd9ff);
-    box-shadow:0 8px 44px rgba(255,201,221,.28)}
-  .cta.primary:hover{transform:translateY(-2px); box-shadow:0 14px 54px rgba(255,201,221,.4)}
-  .cta.ghost{color:var(--ink); background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px)}
-  .cta.ghost:hover{transform:translateY(-2px); border-color:rgba(226,224,255,.4)}
-  .entryNote{margin-top:20px; font-size:11px; letter-spacing:.24em; color:var(--faint)}
+    padding:12px 28px; border-radius:999px; min-height:42px; font-size:12px;
+    background:transparent; backdrop-filter:blur(10px);
+    transition:border-color .4s, color .4s, background .4s}
+  .cta.primary{color:var(--ink); border:1px solid rgba(255,207,158,.34); background:rgba(255,207,158,.04)}
+  .cta.primary:hover{border-color:rgba(255,207,158,.7); background:rgba(255,207,158,.08)}
+  .cta.ghost{color:var(--muted); border:1px solid var(--line)}
+  .cta.ghost:hover{color:var(--ink); border-color:rgba(226,224,255,.36)}
+  .entryNote{margin-top:10px; font-size:9px; letter-spacing:.24em; text-indent:.24em; color:var(--faint)}
 
-  /* ---------- conversation ---------- */
-  /* the dialogue stream: plain text, no bubbles — the nebula speaks from
-     the left, you from the right; each new line slowly pushes the older
-     ones up and they fade as they rise */
+  /* ---------- conversation: quiet lines sitting just above the waveform ---------- */
   #dialogue{position:fixed; z-index:5; left:50%; transform:translateX(-50%);
-    bottom:calc(134px + var(--bottom)); width:min(720px,calc(100vw - 44px));
+    bottom:calc(64px + var(--bottom)); width:min(860px,calc(100vw - 190px)); margin-left:-16px;
     display:flex; flex-direction:column; justify-content:flex-end; gap:10px;
     pointer-events:none}
-  .dline{max-width:74%; font-weight:300;
-    font-size:clamp(13px,1.7vw,15px); line-height:1.8; letter-spacing:.06em;
+  .dline{max-width:42%; font-weight:300;
+    font-size:13px; line-height:1.85; letter-spacing:.04em;
     text-shadow:0 2px 22px rgba(0,0,0,.92);
     transition:opacity 1.25s ease, transform 1.15s cubic-bezier(.22,.61,.21,1)}
   .dline.nebula{align-self:flex-start; text-align:left;
-    font-family:"Noto Serif SC",serif; color:rgba(230,228,255,.92)}
-  .dline.user{align-self:flex-end; text-align:right; color:rgba(255,233,210,.92)}
-  .dline.interim{color:rgba(255,233,210,.6)}
-  .dline.enter{opacity:0; transform:translateY(16px)}
-  #hint{position:fixed; z-index:5; left:0; right:0; bottom:calc(106px + var(--bottom));
+    font-family:"Noto Serif SC",serif; color:rgba(230,228,255,.82)}
+  .dline.user{align-self:flex-end; text-align:right; color:rgba(255,233,210,.80)}
+  .dline.interim{color:rgba(255,233,210,.52)}
+  .dline.enter{opacity:0; transform:translateY(14px)}
+  body.storm .dline.nebula{animation:stormShiver 2.8s steps(1,end) infinite;
+    text-shadow:1px 0 rgba(120,255,190,.35), -1px 0 rgba(190,140,255,.35),
+      0 2px 22px rgba(0,0,0,.92)}
+  body.storm #skyName{animation:stormShiver 3.4s steps(1,end) infinite}
+  @keyframes stormShiver{
+    0%,91%,100%{opacity:1; transform:none}
+    92%{opacity:.82; transform:translateX(1px)}
+    94%{opacity:.96; transform:translateX(-1px)}
+    96%{opacity:.88}
+  }
+  #hint{position:fixed; z-index:5; left:0; right:0; bottom:calc(50px + var(--bottom));
     padding:0 24px; text-align:center; pointer-events:none;
-    font-size:10px; letter-spacing:.32em; text-indent:.32em; color:var(--faint);
+    font-size:9px; letter-spacing:.28em; text-indent:.28em; color:var(--faint);
     text-shadow:0 1px 16px rgba(0,0,0,.9);
     opacity:0; transition:opacity 1.1s ease}
   #hint.show{opacity:1}
 
-  #wave{position:fixed; z-index:5; left:50%; transform:translateX(-50%);
-    bottom:calc(64px + var(--bottom)); width:min(420px,72vw); height:34px; opacity:0; transition:opacity 1.2s}
-  body.entered #wave{opacity:.9}
+  /* voice waveform: shortened, centred in the bottom row between the
+     coordinates and the heading; colour still says who is speaking */
+  #wave{display:block; width:min(420px,34vw); height:24px; opacity:0; transition:opacity 1.2s}
+  body.entered #wave{opacity:.42}
 
-  .controls{position:fixed; z-index:6; right:22px; bottom:calc(20px + var(--bottom));
-    display:none; gap:10px}
+  /* five controls as one slim vertical rail on the right edge:
+     translucent thin-line icons, dim at rest, bright only while
+     touched / hovered / active — never competing with the nebula */
+  .controls{position:fixed; z-index:6; right:calc(var(--edge) - 20px);
+    bottom:calc(76px + var(--bottom));
+    display:none; flex-direction:column; gap:2px; padding:6px 3px;
+    border-radius:999px; background:rgba(8,10,24,.14);
+    border:1px solid rgba(226,224,255,.06); backdrop-filter:blur(8px)}
   body.entered .controls{display:flex; animation:fadeIn 1.2s ease}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-  .ctl{width:46px;height:46px;border-radius:50%; cursor:pointer; display:grid; place-items:center;
-    color:var(--ink); background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px);
-    transition:border-color .3s, transform .3s, background .3s}
-  .ctl:hover{border-color:rgba(226,224,255,.45); transform:translateY(-2px)}
-  .ctl svg{width:19px;height:19px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round}
-  .ctl.off{color:var(--faint)}
+  .ctl{width:34px;height:34px;border-radius:50%; cursor:pointer; display:grid; place-items:center;
+    color:rgba(240,238,255,.42); background:transparent; border:1px solid transparent;
+    transition:border-color .35s, color .35s, background .35s}
+  .ctl:hover,.ctl:focus-visible,.ctl:active{color:rgba(240,238,255,.96);
+    background:rgba(16,18,38,.42); border-color:rgba(226,224,255,.22); outline:none}
+  .ctl svg{width:17px;height:17px; fill:none; stroke:currentColor; stroke-width:1.1; stroke-linecap:round; stroke-linejoin:round}
+  .ctl.off{color:rgba(226,224,255,.26)}
   .ctl .slash{display:none}
   .ctl.off .slash{display:block}
-
+  /* weather simulation preview: one quiet wind button in the control
+     row; the picker only appears when tapped, tucked in the corner */
+  #weatherSim{position:fixed; z-index:6; right:calc(var(--edge) + 34px);
+    bottom:calc(76px + var(--bottom)); max-width:calc(100vw - 110px);
+    padding:12px 14px; border-radius:14px;
+    background:rgba(8,10,24,.58); border:1px solid var(--line);
+    backdrop-filter:blur(14px); text-align:left; display:none}
+  body.entered #weatherSim.open{display:block; animation:fadeIn .45s ease}
+  #weatherSim .wsTitle{font-size:9.5px; letter-spacing:.24em; color:var(--muted);
+    text-shadow:0 1px 12px rgba(0,0,0,.9)}
+  #weatherSim .wsRow{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px}
+  .wsChip{appearance:none; cursor:pointer; font:inherit; font-size:11.5px;
+    letter-spacing:.12em; text-indent:.12em; min-height:36px; padding:7px 13px;
+    border-radius:999px; color:var(--muted);
+    background:transparent; border:1px solid var(--line);
+    transition:border-color .35s, color .35s, background .35s}
+  .wsChip:hover{color:var(--ink); border-color:rgba(226,224,255,.38)}
+  .wsChip.active{color:#ffe9cf; border-color:rgba(255,207,158,.65);
+    background:rgba(255,207,158,.10)}
+  #weatherSim .wsNote{margin-top:10px; font-size:9px; letter-spacing:.14em;
+    color:var(--faint); line-height:1.8}
 
   /* ---------- sky / constellations ---------- */
   #skyLabel{position:fixed; z-index:5; left:0; right:0;
-    top:calc(82px + env(safe-area-inset-top,0px)); text-align:center; pointer-events:none;
+    top:calc(92px + env(safe-area-inset-top,0px)); padding:0 20px;
+    text-align:center; pointer-events:none;
     opacity:0; transition:opacity 1.4s ease}
   body.entered #skyLabel{opacity:1}
   #skyName{font-family:"Noto Serif SC",serif; font-weight:300;
-    font-size:clamp(18px,2.6vw,25px); letter-spacing:.52em; text-indent:.52em; color:var(--ink);
-    text-shadow:0 2px 30px rgba(0,0,0,.9);
+    font-size:13.5px; letter-spacing:.22em; text-indent:.22em;
+    color:rgba(232,230,255,.58);
+    text-shadow:0 1px 14px rgba(0,0,0,.88);
     transition:opacity .6s ease, font-size 1.6s ease, letter-spacing 1.6s ease}
-  #skyName.dim{opacity:.42; font-size:clamp(14px,2vw,18px)}
-  #skyName.focused{font-size:clamp(25px,3.8vw,37px); letter-spacing:.68em; text-indent:.68em}
-  #skySub{margin-top:7px; font-size:10px; letter-spacing:.34em; text-indent:.34em; color:var(--faint);
-    text-shadow:0 1px 18px rgba(0,0,0,.9)}
-  #knockToast{position:fixed; z-index:6; left:50%; top:calc(158px + env(safe-area-inset-top,0px));
-    transform:translate(-50%,-6px); padding:9px 18px; border-radius:999px; white-space:nowrap;
-    background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(14px);
-    font-size:11px; letter-spacing:.26em; text-indent:.26em; color:var(--ink);
+  #skyName.dim{opacity:.66; font-size:12.5px}
+  #skyName.focused{font-size:15.5px; letter-spacing:.26em; text-indent:.26em;
+    color:rgba(240,238,255,.88)}
+  #skySub{margin-top:5px; font-family:"Noto Serif SC",serif; font-weight:300;
+    font-size:11px; line-height:1.7;
+    letter-spacing:.1em; text-indent:.1em; color:rgba(226,224,255,.50);
+    text-shadow:0 1px 14px rgba(0,0,0,.88)}
+  #knockToast{position:fixed; z-index:6; left:50%; top:calc(142px + env(safe-area-inset-top,0px));
+    transform:translate(-50%,-6px); max-width:calc(100vw - 44px);
+    text-align:center; line-height:1.9; white-space:nowrap;
+    font-size:10px; letter-spacing:.22em; text-indent:.22em; color:var(--muted);
+    text-shadow:0 1px 18px rgba(0,0,0,.95);
     opacity:0; pointer-events:none; transition:opacity .7s ease, transform .7s ease}
   #knockToast.show{opacity:1; transform:translate(-50%,0)}
-  .ctl.invite{border-color:rgba(255,207,158,.55); animation:compassInvite 2.6s ease-in-out infinite}
-  .ctl.on{border-color:rgba(255,207,158,.8); color:var(--warm)}
-  @keyframes compassInvite{50%{box-shadow:0 0 18px 2px rgba(255,207,158,.35)}}
+  /* tapping a memory star: that sentence, quietly, beside its star */
+  #starReview{position:fixed; z-index:7; max-width:min(320px,calc(100vw - 48px));
+    padding:12px 16px 13px; border-radius:14px; pointer-events:none;
+    background:rgba(8,10,24,.62); border:1px solid var(--line);
+    backdrop-filter:blur(14px); opacity:0; transform:translateY(6px);
+    transition:opacity .6s ease, transform .6s ease}
+  #starReview.show{opacity:1; transform:none}
+  #starReview .srMeta{font-size:9px; letter-spacing:.24em; color:var(--faint);
+    white-space:nowrap}
+  #starReview .srText{margin-top:6px; font-size:13px; line-height:1.85;
+    letter-spacing:.04em; color:rgba(240,238,255,.92)}
+  #starReview.user .srText{color:rgba(255,233,210,.92)}
+  #starReview.nebula .srText{font-family:"Noto Serif SC",serif}
+  .ctl.invite{color:rgba(255,207,158,.62); animation:compassInvite 2.8s ease-in-out infinite}
+  .ctl.on{color:rgba(255,207,158,.92)}
+  @keyframes compassInvite{50%{color:rgba(255,207,158,.34)}}
 
+  @media (max-width:1080px){
+    .place .signalLine{display:none}
+  }
+  @media (max-width:820px){
+    .place #starCount{display:none}
+  }
   @media (max-width:640px){
-    .brand{left:18px} .status{right:18px}
-    .place{left:18px; bottom:auto; top:calc(76px + env(safe-area-inset-top,0px)); line-height:1.9}
-    .place .coordsLine,.place .signalLine{display:none}
-    .times{right:18px; bottom:calc(76px + var(--bottom))}
-    #entry{padding-bottom:calc(34px + var(--bottom))}
-    #dialogue{bottom:calc(142px + var(--bottom)); width:calc(100vw - 36px); gap:8px}
-    .dline{max-width:80%}
-    #hint{bottom:calc(114px + var(--bottom))}
-    #skyLabel{top:calc(150px + env(safe-area-inset-top,0px))}
-    #knockToast{top:calc(214px + env(safe-area-inset-top,0px)); font-size:10px; letter-spacing:.2em; text-indent:.2em}
+    :root{--edge:20px}
+    .brand{top:calc(26px + env(safe-area-inset-top,0px)); font-size:13px}
+    .brand .brandPlace{margin-left:14px; font-size:10px}
+    .brand .brandTemp{margin-left:7px; font-size:10px}
+    .lockDot{margin-right:6px}
+    .times{top:calc(26px + env(safe-area-inset-top,0px)); font-size:10px}
+    .bottomBar{bottom:calc(10px + var(--bottom)); gap:12px;
+      font-size:8.5px; letter-spacing:.12em}
+    .place{gap:10px}
+    #wave{width:min(300px,44vw); height:22px}
+    #entry{padding-bottom:calc(19px + var(--bottom))}
+    #entry h1{font-size:27px}
+    #entry p{font-size:11.5px}
+    .ctaRow{margin-top:18px}
+    #dialogue{bottom:calc(58px + var(--bottom)); width:calc(100vw - 96px); margin-left:-20px; gap:9px}
+    .dline{max-width:74%; font-size:12.5px}
+    #hint{bottom:calc(44px + var(--bottom))}
+    .controls{bottom:calc(88px + var(--bottom))}
+    .ctl{width:34px;height:34px}
+    #weatherSim{bottom:calc(88px + var(--bottom))}
+    #skyLabel{top:calc(84px + env(safe-area-inset-top,0px)); padding:0 16px}
+    #skyName{font-size:13px; letter-spacing:.2em; text-indent:.2em}
+    #skyName.dim{font-size:12px}
+    #skyName.focused{font-size:15px; letter-spacing:.24em; text-indent:.24em}
+    #skySub{margin-top:4px; font-size:10.5px; letter-spacing:.08em; text-indent:.08em}
+    #knockToast{top:calc(160px + env(safe-area-inset-top,0px)); font-size:9.5px; letter-spacing:.18em; text-indent:.18em; white-space:normal}
   }
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important; transition-duration:.01s!important}
@@ -169,29 +261,35 @@
 </style>
 </head>
 <body data-mode="idle">
-<canvas id="stage" aria-label="一颗由粒子组成的、会随声音呼吸的星球"></canvas>
+<canvas id="stage" aria-label="一颗由粒子组成的、会随声音呼吸的星云"></canvas>
 <div class="vignette"></div>
 <div class="grain"></div>
 
-<header class="chrome brand">试世界<small>我的版本 · TRYWORLD</small></header>
-<div class="chrome status"><span class="dot"></span><span id="statusText">星云在呼吸</span></div>
-<div class="chrome place">
-  <div class="cityLine"><span class="lockDot"></span><span id="locCity">信号寻找中</span></div>
-  <div class="coordsLine" id="locCoords">正在锁定你的城市</div>
-  <div class="signalLine"><span id="signalText">同城星 · 还没人进来</span><i></i><i></i><i></i><span id="signalMode">同城信号</span></div>
-  <div id="headingLine">朝向 — · 点罗盘抬头看星</div>
-  <b id="starCount">还没有留下星星</b>
-</div>
-<div class="chrome times"><b id="localTime">--:--:--</b> 本地<br><b id="sessionTime">00:00</b> 相聚</div>
+<header class="chrome brand">星语<span class="brandPlace"><i class="lockDot"></i><span id="brandPlaceText"></span><span class="brandTemp" id="brandTemp"></span></span></header>
+<footer class="chrome bottomBar">
+  <div class="coords">
+    <span id="locLat">纬度 —</span>
+    <span id="locLon">经度 —</span>
+  </div>
+  <div class="waveWrap">
+    <div class="place">
+      <span class="signalLine enteredOnly"><span id="signalText">同城星 · 还没人进来</span></span>
+      <b id="starCount" class="enteredOnly">还没有留下星星</b>
+    </div>
+    <canvas id="wave" width="840" height="68" aria-hidden="true"></canvas>
+  </div>
+  <div class="heading">
+    <span id="headingLine">朝向 — · 点罗盘抬头看星</span>
+  </div>
+</footer>
+<div class="chrome times"><div class="session">对话时间 <b id="sessionTime">00:00</b></div></div>
 
 <section id="entry">
-  <h1>一颗会听你<br>说话的星球</h1>
-  <p>没有输入框，也没有菜单。你开口，它就醒来——你的声音会让星云扩散、变暖；你说完的每一句，都会在这里留下一颗星。</p>
+  <h1>说说话吧，星星在听。</h1>
   <div class="ctaRow">
     <button class="cta primary" id="enterMic" type="button">开始说话</button>
-    <button class="cta ghost" id="enterDemo" type="button">先看演示</button>
   </div>
-  <div class="entryNote">开始时会请求麦克风与位置 · 进去后点罗盘，对准星座，它会来到你面前 · 戴上耳机更好</div>
+  <div class="entryNote">请求麦克风与位置 · 请戴耳机</div>
 </section>
 
 <div id="skyLabel" aria-live="polite">
@@ -203,11 +301,14 @@
 
 <div id="dialogue" aria-live="polite"></div>
 <div id="hint"></div>
-<canvas id="wave" width="840" height="68" aria-hidden="true"></canvas>
+<div id="starReview" aria-live="polite"><div class="srMeta"></div><div class="srText"></div></div>
 
 <nav class="controls" aria-label="对话控制">
   <button class="ctl invite" id="compassBtn" type="button" aria-label="用手机朝向看星座" title="抬头看星座">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>
+  </button>
+  <button class="ctl" id="weatherBtn" type="button" aria-label="天气模拟预览" title="天气模拟预览" aria-expanded="false">
+    <svg viewBox="0 0 24 24"><path d="M3 8h9.5a2.5 2.5 0 1 0-2.4-3.2"/><path d="M2 12.5h13.5a2.5 2.5 0 1 1-2.4 3.2"/><path d="M4 17h6"/></svg>
   </button>
   <button class="ctl" id="soundBtn" type="button" aria-label="声音开或关" title="声音">
     <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="slash" d="M4 4l16 16"/></svg>
@@ -220,14 +321,31 @@
   </button>
 </nav>
 
+<div id="weatherSim" role="group" aria-label="天气模拟预览">
+  <div class="wsTitle">天气模拟预览</div>
+  <div class="wsRow">
+    <button class="wsChip active" type="button" data-sim="real" aria-pressed="true">真实</button>
+    <button class="wsChip" type="button" data-sim="clear" aria-pressed="false">晴</button>
+    <button class="wsChip" type="button" data-sim="rain" aria-pressed="false">雨</button>
+    <button class="wsChip" type="button" data-sim="snow" aria-pressed="false">雪</button>
+    <button class="wsChip" type="button" data-sim="fog" aria-pressed="false">雾</button>
+    <button class="wsChip" type="button" data-sim="wind" aria-pressed="false">大风</button>
+    <button class="wsChip" type="button" data-sim="aurora" aria-pressed="false">极光</button>
+    <button class="wsChip" type="button" data-sim="meteor" aria-pressed="false">流星雨</button>
+    <button class="wsChip" type="button" data-sim="solarstorm" aria-pressed="false">太阳风暴</button>
+  </div>
+  <div class="wsNote">只是预览，选「真实」就回到外面的天气</div>
+</div>
+
 <script>
 (function(){
 "use strict";
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var canvas = document.getElementById("stage"), ctx = canvas.getContext("2d");
 var wave = document.getElementById("wave"), wctx = wave.getContext("2d");
+var waveWarm = 0; /* 0 = nebula speaking (pale violet-blue), 1 = user speaking (warm gold) */
 var dialogueEl = document.getElementById("dialogue"),
-    hintEl = document.getElementById("hint"), statusEl = document.getElementById("statusText"),
+    hintEl = document.getElementById("hint"),
     starCountEl = document.getElementById("starCount");
 
 var W=0,H=0,DPR=1,CX=0,CY=0,R=200;
@@ -236,6 +354,7 @@ function resize(){
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = W*DPR; canvas.height = H*DPR;
   canvas.style.width = W+"px"; canvas.style.height = H+"px";
+  wave.width = Math.max(320, Math.round((wave.clientWidth||420)*2)); wave.height = 68;
   ctx.setTransform(DPR,0,0,DPR,0,0);
   CX = W/2; CY = H*(W<640?0.335:0.40);
   R = Math.min(W,H)*(W<640?0.30:0.315);
@@ -245,7 +364,7 @@ window.addEventListener("resize", resize); resize();
 
 /* ---------------- state ---------------- */
 var S = {
-  entered:false, demo:false, mode:"idle", stage:"entry", // entry|askName|chat
+  entered:false, mode:"idle", stage:"entry", // entry|askName|chat
   name:"", level:0, levelSm:0, bass:0, mid:0, high:0, centroid:0.4,
   warmth:0.45, warmthT:0.45, speed:1, speedT:1, density:1, densityT:1,
   rotY:0.6, rotX:0.82, zoom:1, parX:0, parY:0, parXT:0, parYT:0,
@@ -256,11 +375,78 @@ var S = {
   orientOn:false, orientSeen:false, viewTouched:false,
   skyFocus:0, focusDx:0, focusDy:0
 };
-function setMode(m, label){
+function setMode(m){
+  /* mode only drives the waveform colour and the nebula's mood —
+     there is no status text to update */
   S.mode = m; document.body.dataset.mode = m;
-  if(label) statusEl.textContent = LOC.lang.indexOf("en")===0 && STATUS_EN[label] ? STATUS_EN[label] : label;
 }
-var STATUS_EN={"星云在呼吸":"the nebula breathes","在听你说":"listening","星云在说话":"the nebula speaks","星云在想":"the nebula thinks","演示结束":"demo ended"};
+
+/* ---------------- deep night: the later it gets, the quieter ----------------
+   One factor, 0 by day, rising from 22:00 to its deepest between
+   01:00 and 04:00, easing back by 07:00 — read in the locked city's
+   timezone. It slows and dims the nebula, softens the ambient pad and
+   makes the spoken voice lighter and slower. Nothing switches: the
+   factor eases, so the night deepens the way the sky does. */
+var NIGHT={factor:0,target:0};
+function localHourFloat(){
+  try{
+    var parts=new Intl.DateTimeFormat("en-GB",
+      {hour:"numeric",minute:"numeric",hourCycle:"h23",timeZone:LOC.tz})
+      .formatToParts(new Date());
+    var h=0,m=0;
+    parts.forEach(function(pt){
+      if(pt.type==="hour") h=parseInt(pt.value,10)%24;
+      if(pt.type==="minute") m=parseInt(pt.value,10);
+    });
+    return h+m/60;
+  }catch(e){
+    var now=new Date(); return now.getHours()+now.getMinutes()/60;
+  }
+}
+function nightTargetAt(hour){
+  /* [hour, depth] anchors, smoothly interpolated, wrapping past midnight */
+  var seq=[[21.5,0],[22.5,0.28],[23.5,0.55],[24.5,0.82],[25.5,1],
+           [28,1],[29,0.62],[30,0.3],[31,0]];
+  var hh=hour<12?hour+24:hour;
+  if(hh<=seq[0][0]||hh>=seq[seq.length-1][0]) return 0;
+  for(var i=1;i<seq.length;i++){
+    if(hh<=seq[i][0]){
+      var t=(hh-seq[i-1][0])/(seq[i][0]-seq[i-1][0]);
+      t=t*t*(3-2*t);
+      return seq[i-1][1]+(seq[i][1]-seq[i-1][1])*t;
+    }
+  }
+  return 0;
+}
+function updateNightTarget(){
+  NIGHT.target=nightTargetAt(localHourFloat());
+  if(!NIGHT.seeded){ NIGHT.factor=NIGHT.target; NIGHT.seeded=true; }
+}
+setInterval(function(){
+  updateNightTarget();
+  if(padGain && audioCtx && S.sound)
+    padGain.gain.setTargetAtTime(padLevel(), audioCtx.currentTime, 4);
+},30000);
+
+/* ---------------- the real moon, hanging beside the nebula ----------------
+   Phase from the date alone: days since the new moon of 2000-01-06
+   18:14 UTC over the synodic month. Illumination and the lit limb
+   follow from that; no fetch, no guessing. */
+var MOON={x:-9999,y:-9999,r:24,phase:0,age:0,illum:0,name:""};
+function moonPhaseNow(){
+  var synodic=29.530588853;
+  var days=(Date.now()-Date.UTC(2000,0,6,18,14))/86400000;
+  var age=((days%synodic)+synodic)%synodic;
+  var phase=age/synodic;
+  MOON.age=age; MOON.phase=phase;
+  MOON.illum=(1-Math.cos(2*Math.PI*phase))/2;
+  MOON.name=phase<0.04||phase>=0.96?"新月"
+    :phase<0.235?"娥眉月":phase<0.27?"上弦月":phase<0.47?"盈凸月"
+    :phase<0.53?"满月":phase<0.72?"亏凸月":phase<0.765?"下弦月":"残月";
+  return MOON;
+}
+moonPhaseNow();
+setInterval(moonPhaseNow,60000);
 
 /* ---------------- location: signal lock on your city ---------------- */
 /* [city, country, lat, lon, timezone, lang] */
@@ -297,31 +483,84 @@ var CITIES=[
 ["开罗","Egypt",30.04,31.24,"Africa/Cairo","ar-EG"],["约翰内斯堡","South Africa",-26.20,28.05,"Africa/Johannesburg","en-ZA"]
 ];
 var LOC={city:"北京",district:"",country:"China",lat:39.90,lon:116.40,tz:"Asia/Shanghai",lang:"zh-CN",locked:false,enteredAt:0};
-var DISTRICTS={"北京":[["朝阳",39.92,116.49],["海淀",39.96,116.30],["东城",39.93,116.42],["西城",39.91,116.37],["丰台",39.86,116.29],["石景山",39.91,116.22],["通州",39.91,116.66],["昌平",40.22,116.23],["大兴",39.73,116.34],["顺义",40.13,116.65],["房山",39.75,116.14],["门头沟",39.94,116.10],["怀柔",40.32,116.63],["平谷",40.14,117.12],["密云",40.38,116.84],["延庆",40.46,115.97]],
-"上海":[["浦东",31.22,121.54],["黄浦",31.23,121.49],["徐汇",31.19,121.44],["长宁",31.22,121.42],["静安",31.23,121.45],["普陀",31.25,121.40],["虹口",31.27,121.51],["杨浦",31.27,121.53],["闵行",31.11,121.38],["宝山",31.40,121.49],["嘉定",31.38,121.26],["松江",31.03,121.23]]};
+/* District seed points [district, lat, lon] for the big Chinese cities —
+   several seeds for large districts like 朝阳, so the nearest seed lands
+   in the right district. Resolved on-device from the browser's own
+   coordinates; nothing leaves the device. No seed near enough (or no
+   exact fix) means we fall back to the city alone. */
+var DISTRICTS={
+"北京":[["东城",39.928,116.416],["东城",39.916,116.407],["西城",39.915,116.366],["西城",39.902,116.363],
+["朝阳",39.908,116.460],["朝阳",39.933,116.455],["朝阳",39.996,116.481],["朝阳",39.893,116.461],
+["朝阳",39.976,116.496],["朝阳",39.924,116.589],["朝阳",39.902,116.545],
+["海淀",39.959,116.298],["海淀",39.983,116.310],["海淀",40.045,116.290],
+["丰台",39.858,116.287],["丰台",39.875,116.380],["石景山",39.903,116.223],
+["门头沟",39.940,116.101],["房山",39.748,116.143],["通州",39.910,116.657],["通州",39.885,116.720],
+["顺义",40.130,116.654],["昌平",40.220,116.231],["昌平",40.078,116.360],
+["大兴",39.726,116.341],["大兴",39.795,116.490],["怀柔",40.316,116.631],
+["平谷",40.140,117.121],["密云",40.377,116.843],["延庆",40.456,115.974]],
+"上海":[["黄浦",31.231,121.485],["徐汇",31.188,121.437],["长宁",31.220,121.424],["静安",31.229,121.448],
+["普陀",31.249,121.392],["虹口",31.264,121.505],["杨浦",31.259,121.526],["闵行",31.112,121.381],
+["宝山",31.405,121.489],["嘉定",31.375,121.265],["浦东",31.239,121.499],["浦东",31.201,121.605],
+["浦东",31.222,121.544],["松江",31.030,121.228],["青浦",31.151,121.124],["奉贤",30.918,121.474],
+["金山",30.742,121.341],["崇明",31.627,121.397]],
+"广州":[["越秀",23.125,113.266],["海珠",23.083,113.317],["荔湾",23.126,113.243],["天河",23.125,113.361],
+["白云",23.162,113.273],["黄埔",23.106,113.459],["番禺",22.937,113.384],["花都",23.404,113.220],
+["南沙",22.801,113.525],["从化",23.545,113.587],["增城",23.291,113.810]],
+"深圳":[["福田",22.541,114.055],["罗湖",22.548,114.132],["南山",22.533,113.930],["宝安",22.554,113.883],
+["龙岗",22.720,114.247],["龙华",22.657,114.031],["盐田",22.557,114.237],["坪山",22.709,114.351],
+["光明",22.749,113.935],["大鹏",22.596,114.478]],
+"成都":[["锦江",30.657,104.080],["青羊",30.676,104.051],["金牛",30.692,104.043],["武侯",30.641,104.043],
+["成华",30.660,104.103],["高新",30.540,104.065],["天府新",30.420,104.070],["双流",30.574,103.923],
+["郫都",30.808,103.888],["温江",30.697,103.836],["龙泉驿",30.556,104.275],["青白江",30.880,104.252],
+["新都",30.824,104.160]],
+"杭州":[["上城",30.243,120.169],["拱墅",30.320,120.142],["西湖",30.259,120.130],["滨江",30.208,120.211],
+["萧山",30.183,120.264],["余杭",30.418,120.298],["临平",30.418,120.301],["富阳",30.049,119.963],
+["临安",30.234,119.724],["钱塘",30.314,120.356]],
+"重庆":[["渝中",29.557,106.572],["江北",29.606,106.575],["南岸",29.523,106.647],["渝北",29.719,106.630],
+["沙坪坝",29.542,106.455],["九龙坡",29.502,106.511],["大渡口",29.484,106.482],["北碚",29.825,106.396],
+["巴南",29.381,106.516]],
+"天津":[["和平",39.118,117.201],["河东",39.137,117.258],["河西",39.112,117.220],["南开",39.140,117.154],
+["河北",39.156,117.198],["红桥",39.177,117.149],["滨海",39.032,117.706],["西青",39.140,117.012],
+["津南",39.000,117.269],["北辰",39.228,117.135],["武清",39.376,117.041],["宝坻",39.722,117.308]],
+"南京":[["玄武",32.050,118.797],["秦淮",32.025,118.790],["建邺",32.006,118.732],["鼓楼",32.067,118.770],
+["栖霞",32.110,118.946],["雨花台",31.990,118.777],["江宁",31.952,118.839],["浦口",32.060,118.620],
+["六合",32.347,118.851],["溧水",31.652,119.028],["高淳",31.327,118.875]],
+"武汉":[["江岸",30.624,114.303],["江汉",30.601,114.270],["硚口",30.580,114.216],["汉阳",30.555,114.219],
+["武昌",30.545,114.316],["青山",30.635,114.395],["洪山",30.498,114.343],["东西湖",30.622,114.130],
+["江夏",30.380,114.320],["黄陂",30.874,114.374],["蔡甸",30.583,114.028]],
+"西安":[["新城",34.267,108.959],["碑林",34.252,108.944],["莲湖",34.265,108.942],["雁塔",34.222,108.948],
+["未央",34.308,108.946],["灞桥",34.272,109.067],["长安",34.157,108.907],["临潼",34.372,109.214]]
+};
 function nearestDistrict(city,lat,lon){
-  var list=DISTRICTS[city]; if(!list) return "";
-  var best="",bestD=1e18;
-  for(var i=0;i<list.length;i++){
-    var dLat=(list[i][1]-lat)*111, dLon=(list[i][2]-lon)*111*Math.cos(lat*Math.PI/180);
-    var d=dLat*dLat+dLon*dLon;
-    if(d<bestD){bestD=d;best=list[i][0];}
+  var seeds=DISTRICTS[city];
+  if(!seeds) return "";
+  var best="", bestKm=1e9;
+  for(var i=0;i<seeds.length;i++){
+    var dLat=(seeds[i][1]-lat)*111;
+    var dLon=(seeds[i][2]-lon)*111*Math.cos(lat*Math.PI/180);
+    var km=Math.sqrt(dLat*dLat+dLon*dLon);
+    if(km<bestKm){ bestKm=km; best=seeds[i][0]; }
   }
-  return bestD<900?best:""; /* within ~30km */
+  return bestKm<=28 ? best : "";   /* too far from every seed: city only */
 }
-function locLabel(){ return LOC.city+(LOC.district?"·"+LOC.district:""); }
-function fmtCoords(lat,lon){
-  return Math.abs(lat).toFixed(2)+"°"+(lat>=0?"N":"S")+"  "+Math.abs(lon).toFixed(2)+"°"+(lon>=0?"E":"W");
+function placeLabel(){
+  /* 城市·区 when the district resolved, the city alone when it didn't */
+  if(LOC.district) return LOC.city+"·"+LOC.district;
+  if(LOC.country && LOC.country!=="China") return LOC.city+" · "+LOC.country;
+  return LOC.city;
 }
 function applyCity(c, exactLat, exactLon){
   LOC.city=c[0]; LOC.country=c[1];
   LOC.lat=(exactLat!=null?exactLat:c[2]); LOC.lon=(exactLon!=null?exactLon:c[3]);
+  LOC.district=(exactLat!=null?nearestDistrict(c[0],exactLat,exactLon):"");
   LOC.tz=c[4]; LOC.lang=c[5]; LOC.locked=true;
-  LOC.district=(exactLat!=null)?nearestDistrict(c[0],LOC.lat,LOC.lon):"";
-  document.getElementById("locCity").textContent=locLabel()+" · "+c[1];
-  document.getElementById("locCoords").textContent=fmtCoords(LOC.lat,LOC.lon);
+  document.getElementById("brandPlaceText").textContent=(LOC.district?LOC.city+"·"+LOC.district:LOC.city);
+  document.getElementById("locLat").textContent=Math.abs(LOC.lat).toFixed(2)+"°"+(LOC.lat>=0?"N":"S");
+  document.getElementById("locLon").textContent=Math.abs(LOC.lon).toFixed(2)+"°"+(LOC.lon>=0?"E":"W");
   if(recog) recog.lang=LOC.lang;
   pickVoice();
+  updateNightTarget();
+  fetchWeather();   /* the sky over this city, folded into the nebula */
 }
 function inferCityFromTimezone(){
   var tz="";
@@ -330,7 +569,7 @@ function inferCityFromTimezone(){
   var lang=(navigator.language||"zh-CN").toLowerCase();
   if(lang.indexOf("zh")===0) return CITIES[0];
   for(var j=0;j<CITIES.length;j++) if(CITIES[j][5].toLowerCase().indexOf(lang.slice(0,2))===0) return CITIES[j];
-  return CITIES[0]; /* gentle fallback: Beijing, home of tryworld */
+  return CITIES[0]; /* gentle fallback: Beijing */
 }
 function nearestCity(lat,lon){
   var best=CITIES[0], bestD=1e18;
@@ -355,127 +594,400 @@ function requestLocation(done){
       var lat=pos.coords.latitude, lon=pos.coords.longitude;
       applyCity(nearestCity(lat,lon), lat, lon);
       if(S.entered){
-        morphToWord(LOC.city);
-        hint("信号锁定 · "+locLabel()+" · "+LOC.country);
+        morphToWord(LOC.district||LOC.city);
+        hint("信号锁定 · "+placeLabel());
         ripples.push({x:CX,y:CY,t0:performance.now()});
       }
       finish(true);
     }, function(){ finish(false); }, {timeout:5000, maximumAge:600000});
   }catch(e){ finish(false); }
 }
+/* ---------------- weather: the real sky, folded into the nebula ----------------
+   Open-Meteo, free and keyless, asked for the locked city's coordinates
+   (rounded to ~1km). It never becomes a forecast: the temperature sits
+   small beside the place name, rain threads / snow / fog / a brighter
+   clear night change how the nebula itself looks, and the welcome
+   carries one quiet line of care. If the fetch fails, nothing shows
+   and nothing complains — the nebula just stays as it was. */
+var WEATHER={loaded:false,kind:"",temp:null,code:null,isDay:true,heavy:0,
+  key:"",pending:null,fetchedAt:0,
+  rain:0,snow:0,fog:0,clear:0,rainT:0,snowT:0,fogT:0,clearT:0,
+  wind:0,windT:0,heavyVis:0,
+  aurora:0,auroraT:0,meteor:0,meteorT:0,storm:0,stormT:0,
+  /* simulation preview: sim=null means the real sky drives the visuals.
+     The real targets are kept aside untouched, so turning the preview
+     off lands straight back on the actual weather; the temperature and
+     the spoken care line always stay real. */
+  sim:null,real:null};
+var windGust=0;   /* eased wind with gusts, recomputed every frame */
+function applyWeatherTargets(tg){
+  WEATHER.rainT=tg.rain; WEATHER.snowT=tg.snow;
+  WEATHER.fogT=tg.fog; WEATHER.clearT=tg.clear;
+  WEATHER.windT=tg.wind||0; WEATHER.heavyVis=tg.heavy||0;
+  WEATHER.auroraT=tg.aurora||0; WEATHER.meteorT=tg.meteor||0;
+  WEATHER.stormT=tg.storm||0;
+  document.body.classList.toggle("storm",WEATHER.stormT>0.5);
+}
+var WEATHER_SIM={
+  clear:{rain:0,snow:0,fog:0,clear:1,wind:0,heavy:0,label:"晴"},
+  rain:{rain:0.92,snow:0,fog:0.25,clear:0,wind:0.22,heavy:0.55,label:"雨"},
+  snow:{rain:0,snow:0.95,fog:0.2,clear:0,wind:0.14,heavy:0,label:"雪"},
+  fog:{rain:0,snow:0,fog:1,clear:0,wind:0.06,heavy:0,label:"雾"},
+  wind:{rain:0,snow:0,fog:0.08,clear:0.4,wind:1,heavy:0,label:"大风"},
+  /* galactic weather */
+  aurora:{rain:0,snow:0,fog:0,clear:0.55,wind:0.08,heavy:0,aurora:1,
+    label:"极光",announce:"太阳风到了，极光在头顶慢慢亮起来了。",
+    announceEn:"The solar wind is here — aurora is slowly lighting up overhead."},
+  meteor:{rain:0,snow:0,fog:0,clear:0.7,wind:0.05,heavy:0,aurora:0.18,meteor:1,
+    label:"流星雨",announce:"流星雨来了，抬头看，别眨眼。",
+    announceEn:"A meteor shower is falling — look up, don't blink."},
+  solarstorm:{rain:0,snow:0,fog:0.05,clear:0.35,wind:0.35,heavy:0,
+    aurora:1,storm:1,label:"太阳风暴",
+    announce:"太阳风暴来了，信号有点晃，我还在。",
+    announceEn:"A solar storm is here — the signal is shaky, but I'm still here."}
+};
+function setWeatherSim(name,quiet){
+  WEATHER.sim=(name&&WEATHER_SIM[name])?name:null;
+  if(WEATHER.sim) applyWeatherTargets(WEATHER_SIM[WEATHER.sim]);
+  else applyWeatherTargets(WEATHER.real||
+    {rain:0,snow:0,fog:0,clear:0,wind:0,heavy:0});
+  var btn=document.getElementById("weatherBtn");
+  if(btn) btn.classList.toggle("on",!!WEATHER.sim);
+  var chips=document.querySelectorAll("#weatherSim .wsChip");
+  for(var i=0;i<chips.length;i++){
+    var active=(chips[i].getAttribute("data-sim")===(WEATHER.sim||"real"));
+    chips[i].classList.toggle("active",active);
+    chips[i].setAttribute("aria-pressed",active?"true":"false");
+  }
+  if(quiet) return;
+  if(WEATHER.sim){
+    hint("天气模拟 · "+WEATHER_SIM[WEATHER.sim].label+"（预览，点风按钮选「真实」关掉）");
+    var preset=WEATHER_SIM[WEATHER.sim];
+    if(preset.announce && S.entered)
+      announceGalactic(LOC.lang.indexOf("zh")===0?preset.announce:preset.announceEn);
+  }
+  else hint("已回到真实天气");
+}
+function weatherKey(){
+  /* ~28km cells: the inferred city centre and an exact fix in the same
+     city share one fetch, so the temperature doesn't flicker */
+  return Math.round(LOC.lat*4)/4+","+Math.round(LOC.lon*4)/4;
+}
+function setWeatherTargets(code,isDay){
+  /* the real sky's targets; a running simulation preview keeps driving
+     the visuals and this waits aside until the preview is turned off */
+  var tg={rain:0,snow:0,fog:0.3,clear:0,wind:0,heavy:0};
+  WEATHER.kind="cloud";
+  if(code===0){ WEATHER.kind="clear"; tg.fog=0; tg.clear=isDay?0.25:1; }
+  else if(code===1){ WEATHER.kind="clear"; tg.fog=0; tg.clear=isDay?0.15:0.65; }
+  else if(code===2){ WEATHER.kind="cloud"; tg.fog=0.25; tg.clear=isDay?0:0.25; }
+  else if(code===3){ WEATHER.kind="cloud"; tg.fog=0.55; }
+  else if(code===45||code===48){ WEATHER.kind="fog"; tg.fog=1; }
+  else if(code===51||code===53||code===55||code===56||code===57){
+    WEATHER.kind="rain"; tg.fog=0.2; tg.rain=0.35+(code-51)*0.08;
+  }
+  else if(code===61||code===63||code===65||code===66||code===67){
+    WEATHER.kind="rain"; tg.fog=0.25;
+    tg.rain=code===65?1:(code===63?0.78:0.58);
+    tg.heavy=code===65?0.7:0.3;
+  }
+  else if(code===71||code===73||code===75||code===77){
+    WEATHER.kind="snow"; tg.fog=0.2;
+    tg.snow=code===75?1:(code===73?0.78:(code===71?0.55:0.45));
+  }
+  else if(code===80||code===81||code===82){
+    WEATHER.kind="rain"; tg.fog=0.25;
+    tg.rain=code===82?1:(code===81?0.85:0.6);
+    tg.heavy=code===82?1:0.5;
+  }
+  else if(code===85||code===86){
+    WEATHER.kind="snow"; tg.fog=0.2; tg.snow=code===86?0.9:0.6;
+  }
+  else if(code===95||code===96||code===99){
+    WEATHER.kind="storm"; tg.fog=0.35; tg.rain=1; tg.heavy=1;
+  }
+  WEATHER.heavy=tg.heavy;
+  WEATHER.real=tg;
+  if(!WEATHER.sim) applyWeatherTargets(tg);
+}
+function fetchWeather(force){
+  if(!window.fetch || !window.Promise) return null;
+  var key=weatherKey();
+  if(WEATHER.key===key && WEATHER.pending) return WEATHER.pending;
+  if(WEATHER.key===key && WEATHER.loaded && !force) return null;
+  var keepOld=(WEATHER.key===key && WEATHER.loaded);   /* a refresh keeps the old sky until the new one lands */
+  WEATHER.key=key;
+  if(!keepOld){
+    WEATHER.loaded=false; WEATHER.kind=""; WEATHER.real=null;
+    if(!WEATHER.sim){
+      WEATHER.rainT=0; WEATHER.snowT=0; WEATHER.fogT=0; WEATHER.clearT=0;
+      WEATHER.windT=0; WEATHER.heavyVis=0;
+      WEATHER.auroraT=0; WEATHER.meteorT=0; WEATHER.stormT=0;
+      document.body.classList.remove("storm");
+    }
+    var tempEl=document.getElementById("brandTemp");
+    if(tempEl) tempEl.textContent="";
+  }
+  var url="https://api.open-meteo.com/v1/forecast?latitude="+LOC.lat.toFixed(2)+
+    "&longitude="+LOC.lon.toFixed(2)+
+    "&current=temperature_2m,weather_code,is_day&timezone=auto";
+  var ctrl=null, timer=null;
+  try{ if(window.AbortController) ctrl=new AbortController(); }catch(e){}
+  if(ctrl) timer=setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },6000);
+  WEATHER.pending=fetch(url,ctrl?{signal:ctrl.signal}:undefined)
+    .then(function(r){ if(!r.ok) throw new Error("weather"); return r.json(); })
+    .then(function(data){
+      if(WEATHER.key!==key) return false;          /* the city moved on */
+      var cur=data&&data.current;
+      if(!cur || typeof cur.temperature_2m!=="number") throw new Error("weather");
+      WEATHER.temp=cur.temperature_2m;
+      WEATHER.code=(typeof cur.weather_code==="number"?cur.weather_code:3);
+      WEATHER.isDay=cur.is_day!==0;
+      WEATHER.loaded=true; WEATHER.fetchedAt=Date.now();
+      setWeatherTargets(WEATHER.code,WEATHER.isDay);
+      var shown=Math.round(WEATHER.temp); if(shown===0) shown=0;
+      var el=document.getElementById("brandTemp");
+      if(el) el.textContent=shown+"°";
+      return true;
+    })
+    .catch(function(){ return false; })            /* silent: no temp, no weather, no error */
+    .then(function(ok){
+      if(timer) clearTimeout(timer);
+      if(WEATHER.key===key) WEATHER.pending=null;
+      return ok;
+    });
+  return WEATHER.pending;
+}
+setInterval(function(){ fetchWeather(true); },30*60*1000);
+/* one line of care after the welcome, shaped by the real sky */
+function weatherCareText(){
+  if(!WEATHER.loaded || WEATHER.key!==weatherKey()) return "";
+  var temp=WEATHER.temp, kind=WEATHER.kind, cat;
+  if(kind==="snow") cat=temp<=0?"snowCold":"snow";
+  else if(kind==="storm"||(kind==="rain"&&WEATHER.heavy>=0.8)) cat="rainHeavy";
+  else if(kind==="rain") cat="rain";
+  else if(kind==="fog") cat="fog";
+  else if(temp<=-8) cat="deepCold";
+  else if(temp<=0) cat="freezing";
+  else if(temp<=5) cat="cold";
+  else if(temp>=32) cat="hot";
+  else if(temp>=28) cat="warm";
+  else if(kind==="clear") cat=WEATHER.isDay?"clearDay":"clearNight";
+  else if(kind==="cloud") cat="cloud";
+  else cat="mild";
+  var hour=new Date().getHours();
+  try{
+    hour=parseInt(new Intl.DateTimeFormat("en-GB",
+      {hour:"numeric",hourCycle:"h23",timeZone:LOC.tz}).format(new Date()),10);
+  }catch(e){}
+  var lang=LOC.lang.slice(0,2);
+  if(lang==="zh"){
+    var P=hour>=18?"今晚":(hour<5?"夜里":(hour<9?"清晨":"今天"));
+    return {
+      snowCold:"外面正下雪，"+P+"零下，记得添衣。",
+      snow:"外面正下雪，路上慢一点。",
+      rainHeavy:"外面雨不小，出门记得带伞。",
+      rain:"外面在下雨，出门记得带伞。",
+      fog:"外面有点雾，路上慢一点。",
+      deepCold:P+"很冷，出门裹严实一点。",
+      freezing:P+"零下，记得添衣。",
+      cold:P+"有点凉，记得添件衣服。",
+      hot:P+"很热，记得多喝水。",
+      warm:P+"有点热，记得多喝水。",
+      clearNight:(hour<5?"夜里":"今晚")+"天很晴，星星会亮一点。",
+      clearDay:"外面天很晴，光线很好。",
+      cloud:"外面云有点厚，星云替你把光留着。",
+      mild:"外面不冷不热，正适合慢慢说话。"
+    }[cat]||"";
+  }
+  if(lang==="ja"||lang==="ko"||lang==="fr"||lang==="de"||lang==="es"){
+    var other={
+      ja:{snowCold:"外は雪で氷点下です。暖かくしてね。",snow:"外は雪です。足元に気をつけてね。",
+        rainHeavy:"雨が強いです。出かけるなら傘を忘れずに。",rain:"外は雨です。傘を忘れずにね。",
+        fog:"外は霧です。ゆっくり歩いてね。",deepCold:"とても寒いです。しっかり着込んでね。",
+        freezing:"氷点下です。暖かくしてね。",cold:"少し肌寒いです。一枚羽織ってね。",
+        hot:"とても暑いです。水分をとってね。",warm:"少し暑いです。水分をとってね。",
+        clearNight:"今夜はよく晴れて、星が少し明るく見えます。",clearDay:"外はよく晴れています。",
+        cloud:"雲が厚いけれど、星雲が光を守っています。",mild:"外はちょうどいい気温です。ゆっくり話そう。"},
+      ko:{snowCold:"밖에 눈이 오고 영하예요. 따뜻하게 입으세요.",snow:"밖에 눈이 와요. 천천히 걸으세요.",
+        rainHeavy:"비가 많이 와요. 나갈 땐 우산을 챙기세요.",rain:"밖에 비가 와요. 우산을 챙기세요.",
+        fog:"밖에 안개가 있어요. 천천히 가세요.",deepCold:"아주 추워요. 단단히 입으세요.",
+        freezing:"영하예요. 따뜻하게 입으세요.",cold:"조금 쌀쌀해요. 한 겹 더 입으세요.",
+        hot:"아주 더워요. 물을 마시세요.",warm:"조금 더워요. 물을 마시세요.",
+        clearNight:"오늘 밤은 맑아서 별이 조금 더 밝을 거예요.",clearDay:"밖은 맑고 밝아요.",
+        cloud:"구름이 두껍지만, 성운이 빛을 지켜줄게요.",mild:"밖은 춥지도 덥지도 않아요. 천천히 이야기해요."},
+      fr:{snowCold:"Il neige et il gèle dehors, couvre-toi bien.",snow:"Il neige dehors, marche doucement.",
+        rainHeavy:"La pluie tombe fort, prends un parapluie si tu sors.",rain:"Il pleut dehors, prends un parapluie si tu sors.",
+        fog:"Il y a du brouillard, avance doucement.",deepCold:"Il fait très froid, couvre-toi bien.",
+        freezing:"Il gèle dehors, couvre-toi bien.",cold:"Il fait un peu frais, ajoute une couche.",
+        hot:"Il fait très chaud, bois de l'eau.",warm:"Il fait chaud, bois de l'eau.",
+        clearNight:"Le ciel est clair ce soir, les étoiles brilleront un peu plus.",clearDay:"Dehors, le ciel est clair et lumineux.",
+        cloud:"Les nuages sont épais, la nébuleuse garde la lumière pour toi.",mild:"Il fait doux dehors, parfait pour parler lentement."},
+      de:{snowCold:"Draußen schneit es und es friert, zieh dich warm an.",snow:"Draußen schneit es, geh langsam.",
+        rainHeavy:"Es regnet stark, nimm einen Schirm mit.",rain:"Draußen regnet es, nimm einen Schirm mit.",
+        fog:"Draußen ist Nebel, geh langsam.",deepCold:"Es ist bitterkalt, zieh dich gut an.",
+        freezing:"Es friert draußen, zieh dich warm an.",cold:"Es ist etwas kühl, zieh noch etwas über.",
+        hot:"Es ist sehr heiß, trink Wasser.",warm:"Es ist warm, trink Wasser.",
+        clearNight:"Der Himmel ist heute Nacht klar, die Sterne leuchten etwas heller.",clearDay:"Draußen ist es klar und hell.",
+        cloud:"Die Wolken sind dick, der Nebel bewahrt das Licht für dich.",mild:"Draußen ist es mild, genau richtig für ein langsames Gespräch."},
+      es:{snowCold:"Está nevando y bajo cero, abrígate bien.",snow:"Está nevando fuera, camina despacio.",
+        rainHeavy:"Llueve fuerte, lleva paraguas si sales.",rain:"Está lloviendo fuera, lleva paraguas si sales.",
+        fog:"Hay niebla fuera, ve despacio.",deepCold:"Hace mucho frío, abrígate bien.",
+        freezing:"Está bajo cero, abrígate bien.",cold:"Hace un poco de fresco, ponte una capa más.",
+        hot:"Hace mucho calor, bebe agua.",warm:"Hace calor, bebe agua.",
+        clearNight:"El cielo está despejado esta noche, las estrellas brillarán un poco más.",clearDay:"Fuera está despejado y luminoso.",
+        cloud:"Las nubes están espesas, la nebulosa guarda la luz para ti.",mild:"Fuera no hace ni frío ni calor, perfecto para hablar despacio."}
+    };
+    return (other[lang]&&other[lang][cat])||"";
+  }
+  var p=(hour>=18||hour<5)?"tonight":(hour<12?"this morning":"today");
+  return {
+    snowCold:"It's snowing and below freezing "+p+", dress warmly.",
+    snow:"It's snowing outside — take it slow out there.",
+    rainHeavy:"The rain is coming down hard; take an umbrella if you head out.",
+    rain:"It's raining outside; take an umbrella if you head out.",
+    fog:"It's foggy out there — take it slow.",
+    deepCold:"It's bitterly cold "+p+", wrap up well.",
+    freezing:"It's below freezing "+p+", dress warmly.",
+    cold:"It's a little chilly "+p+", add a layer.",
+    hot:"It's very hot "+p+", remember to drink water.",
+    warm:"It's warm "+p+", remember to drink water.",
+    clearNight:"The sky is clear tonight — the stars will shine a little brighter.",
+    clearDay:"It's clear and bright outside.",
+    cloud:"The clouds are thick outside; the nebula will keep the light for you.",
+    mild:"It's mild outside — just right for a slow conversation."
+  }[cat]||"";
+}
 applyCity(inferCityFromTimezone());
-/* Same-city stars: neighbours under the same night sky. This page has no
-   real multi-user backend, so arrivals and knock-backs are simulated and
-   labelled as such (模拟演示) — a star only appears once a simulated
-   same-city visitor "enters", one by one over time. Tapping a star knocks
-   on it: flash, light wave, a light local vibration; a simulated knock
-   comes back a few seconds later. Real presence waits for the
-   tryworld.cn backend. */
+/* Same-city stars: real presence via /api/presence. Peers are ordered
+   same district -> same city -> same country -> global by the server,
+   so the range widens on its own when few people are nearby. Tapping a
+   star knocks for real (server enforces 60s cooldown per target);
+   incoming knocks light the sender's star with their name, vibrate,
+   and tapping the lit star knocks back. */
 var signalStars=[];
 for(var sIdx=0;sIdx<7;sIdx++){
   var sAng=sIdx*2.39996+1.9, sRad=0.72+((sIdx*37)%10)/10*0.3;
   signalStars.push({nx:Math.cos(sAng)*sRad, ny:Math.sin(sAng)*sRad*0.68,
     ph:Math.random()*Math.PI*2, tw:0.7+Math.random()*1.1,
-    arrived:false, arriveAt:0, flashT0:-1e9, flashKind:"", sx:-9999, sy:-9999});
+    name:"", city:"", district:"", scope:"local", peerId:"",
+    arrived:false, arriveAt:Infinity, flashT0:-1e9, flashKind:"",
+    knockUntil:0, cooldownUntil:0, sx:-9999, sy:-9999});
 }
-var signalStarted=false, signalToastShown=false, replyTimer=null, lastKnockAt=0;
+var KNOCK_COOLDOWN_MS=60000;
+var signalStarted=false, presenceTimer=null, lastKnockAt=0;
+var presenceId="v"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+var knockSeq=0, knockTarget="";
+function peerPlace(gs){
+  if(gs.scope==="local") return gs.district?gs.city+"·"+gs.district:gs.city;
+  return gs.city;
+}
+function peerLabel(gs){ return gs.name+" · "+peerPlace(gs); }
+function arrivedPeers(){ return signalStars.filter(function(gs){return gs.arrived;}); }
 function signalLabelUpdate(){
-  var n=0;
-  signalStars.forEach(function(gs){ if(gs.arrived) n++; });
-  var el=document.getElementById("signalText");
-  if(el) el.textContent=n?("同城星 · 已进来 "+n+" 颗"):"同城星 · 还没人进来";
-}
-var presenceId="v"+Math.random().toString(36).slice(2,10), presenceOk=false, knockSeq=0, knockTarget="";
-function startSignalArrivals(){
-  if(signalStarted) return;
-  signalStarted=true;
-  presenceBeat();
-  setInterval(presenceBeat, 12000);
-}
-function presenceBeat(){
-  fetch("/api/presence",{method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({id:presenceId,name:S.name||"",city:LOC.city,district:LOC.district,
-      country:LOC.country,knockSeq:knockSeq,knockTarget:knockTarget})})
-  .then(function(r){ if(!r.ok) throw new Error("presence"); return r.json(); })
-  .then(function(d){
-    presenceOk=true;
-    var peers=(d.peers||[]).slice(0,signalStars.length);
-    var now=performance.now();
-    signalStars.forEach(function(gs,i){
-      var peer=peers[i];
-      if(peer){
-        gs.peerId=peer.id; gs.peerName=peer.name||""; gs.peerCity=peer.city||"";
-        gs.peerDistrict=peer.district||""; gs.peerScope=peer.scope||"";
-        if(!gs.arrived&&!gs.arriveAt) gs.arriveAt=now+600+i*900;
-      } else { gs.peerId=""; }
-    });
-    if(d.knocks&&d.knocks.length){
-      d.knocks.forEach(function(k){
-        var gs=signalStars.filter(function(s){return s.peerId===k.fromId;})[0]
-          ||signalStars.filter(function(s){return s.arrived;})[0];
-        if(gs){ knockStar(gs,"reply"); gs.labelUntil=now+6000; gs.labelText=k.fromName||"一颗星"; }
-        vibrateLight([25,60,25]);
-        knockToast((k.fromName?k.fromName:"同城的一颗星")+" 敲了敲你，点那颗亮着的星回敲");
-      });
-    }
-    var m=document.getElementById("signalMode"); if(m) m.textContent="同城信号 · 实时";
-  })
-  .catch(function(){
-    if(presenceOk) return;
-    /* no backend (preview): simulated arrivals, labelled as such */
-    var m=document.getElementById("signalMode"); if(m) m.textContent="模拟演示";
-    var at=performance.now()+1800;
-    signalStars.forEach(function(gs){ if(!gs.arrived&&!gs.arriveAt){ gs.arriveAt=at; at+=4200+Math.random()*3800; } });
-  });
+  var peers=arrivedPeers(), n=peers.length;
+  var el=document.getElementById("signalText"); if(!el) return;
+  if(!n) el.textContent="同城星 · 还没人进来";
+  else if(peers.some(function(g){return g.scope==="global";}))
+    el.textContent="已扩大到全球 · "+n+" 颗星";
+  else if(peers.some(function(g){return g.scope==="national";}))
+    el.textContent="同城人少 · 已扩大到全国 · "+n+" 颗星";
+  else el.textContent="同城星 · 已进来 "+n+" 颗";
 }
 var toastTimer=null;
 function knockToast(msg){
-  var el=document.getElementById("knockToast");
-  if(!el) return;
-  el.textContent=msg;
-  el.classList.add("show");
+  var el=document.getElementById("knockToast"); if(!el) return;
+  el.textContent=msg; el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(function(){ el.classList.remove("show"); },3400);
+  toastTimer=setTimeout(function(){ el.classList.remove("show"); },3800);
 }
-function vibrateLight(pattern){
-  try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
-}
+function vibrateLight(pattern){ try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
 function knockStar(gs,kind){
   gs.flashT0=performance.now(); gs.flashKind=kind;
   if(typeof ripples!=="undefined") ripples.push({x:gs.sx,y:gs.sy,t0:performance.now()});
 }
+function incomingKnock(gs,verb){
+  knockStar(gs,"reply");
+  gs.knockUntil=performance.now()+8000;
+  vibrateLight([25,60,25]);
+  knockToast(peerLabel(gs)+" "+verb+"，点亮起的那颗星敲回去");
+}
+function presenceBeat(){
+  if(!S.entered) return;
+  fetch("/api/presence",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({id:presenceId,name:S.name||"",city:LOC.city,
+      district:LOC.district,country:LOC.country,
+      knockSeq:knockSeq,knockTarget:knockTarget})})
+  .then(function(r){ if(!r.ok) throw new Error("presence"); return r.json(); })
+  .then(function(d){
+    var peers=(d.peers||[]).slice(0,signalStars.length);
+    var byId={};
+    signalStars.forEach(function(gs){ if(gs.peerId) byId[gs.peerId]=gs; });
+    var used={};
+    peers.forEach(function(peer){
+      var gs=byId[peer.id];
+      if(!gs) gs=signalStars.filter(function(g){return !g.peerId&&!used[g.nx+","+g.ny];})[0];
+      if(!gs) return;
+      used[gs.nx+","+gs.ny]=1;
+      var isNew=gs.peerId!==peer.id;
+      gs.peerId=peer.id; gs.city=peer.city||""; gs.district=peer.district||"";
+      gs.scope=(peer.scope==="district"||peer.scope==="city")?"local"
+        :(peer.scope==="country"?"national":"global");
+      gs.name=peer.name||((gs.district||gs.city)+"的一颗星");
+      if(isNew||!gs.arrived){
+        gs.arrived=false; gs.arriveAt=performance.now()+400;
+        knockToast("一颗星进来了 · "+peerLabel(gs)+"，点它敲一敲");
+      }
+    });
+    signalStars.forEach(function(gs){
+      if(gs.peerId&&!peers.some(function(p){return p.id===gs.peerId;})){
+        gs.peerId=""; gs.arrived=false; gs.arriveAt=Infinity; gs.knockUntil=0;
+      }
+    });
+    (d.knocks||[]).forEach(function(k){
+      var gs=signalStars.filter(function(g){return g.peerId===k.fromId;})[0];
+      if(gs) incomingKnock(gs,"敲了敲你");
+      else { vibrateLight([25,60,25]);
+        knockToast((k.fromName||"一颗星")+" 敲了敲你"); }
+    });
+    signalLabelUpdate();
+  }).catch(function(){ /* keep last known sky; next beat retries */ });
+}
+function startSignalArrivals(){
+  if(signalStarted) return;
+  signalStarted=true;
+  presenceBeat();
+  presenceTimer=setInterval(presenceBeat,6000);
+}
+function resetSignalSimulation(){
+  signalStarted=false;
+  if(presenceTimer){ clearInterval(presenceTimer); presenceTimer=null; }
+  knockTarget=""; lastKnockAt=0;
+  signalStars.forEach(function(gs){
+    gs.peerId=""; gs.arrived=false; gs.arriveAt=Infinity;
+    gs.flashT0=-1e9; gs.flashKind=""; gs.knockUntil=0; gs.cooldownUntil=0;
+  });
+  signalLabelUpdate();
+}
 function tapSignalStar(gs){
   var now=performance.now();
-  if(now-lastKnockAt<1200) return;
-  lastKnockAt=now;
-  knockStar(gs,"knock");
-  vibrateLight(30);
-  if(presenceOk){
-    knockSeq++; knockTarget=gs.peerId||"";
-    knockToast("你敲了敲"+(gs.peerName?gs.peerName:"同城的一颗星"));
-    presenceBeat();
+  if(now<gs.cooldownUntil){
+    knockToast("刚敲过"+gs.name+"，"+Math.ceil((gs.cooldownUntil-now)/1000)+" 秒后再敲");
     return;
   }
-  knockToast("你敲了敲同城的一颗星 · 模拟");
-  /* the simulated neighbour knocks back a few seconds later */
-  clearTimeout(replyTimer);
-  replyTimer=setTimeout(function(){
-    if(!S.entered) return;
-    var pool=signalStars.filter(function(s){ return s.arrived && s!==gs; });
-    if(!pool.length) pool=signalStars.filter(function(s){ return s.arrived; });
-    if(!pool.length) return;
-    var back=pool[(Math.random()*pool.length)|0];
-    knockStar(back,"reply");
-    vibrateLight([25,60,25]);
-    knockToast("同城有人敲了敲你 · 模拟回敲");
-  },2800+Math.random()*2700);
+  if(now-lastKnockAt<700||!gs.peerId) return;
+  lastKnockAt=now;
+  gs.cooldownUntil=now+KNOCK_COOLDOWN_MS;
+  var knockingBack=now<gs.knockUntil;
+  gs.knockUntil=0;
+  knockStar(gs,"knock");
+  vibrateLight(30);
+  knockToast((knockingBack?"你敲回了":"你敲了敲")+peerLabel(gs));
+  knockSeq++; knockTarget=gs.peerId;
+  presenceBeat();
 }
 /* local time + time together, bottom right */
 function tickClocks(){
-  try{
-    document.getElementById("localTime").textContent=
-      new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false,timeZone:LOC.tz}).format(new Date());
-  }catch(e){}
   if(LOC.enteredAt){
     var sec=Math.floor((Date.now()-LOC.enteredAt)/1000);
     var mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
@@ -483,18 +995,25 @@ function tickClocks(){
   }
 }
 setInterval(tickClocks,1000); tickClocks();
+/* The welcome is just the signal lock and the greeting — no self-introduction.
+   Right after the greeting, one quiet line about the real weather outside
+   (only when it actually arrived), then asking the visitor's name stays,
+   as its own sentence, so the flow still works. */
 var GREETINGS={
-  zh:function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。告诉我你的名字，好吗？"; },
-  en:function(c){ return "Signal locked, "+c+". Welcome to my world. Tell me your name."; },
-  ja:function(c){ return "信号をロックしました、"+c+"。私の世界へようこそ。お名前を教えてください。"; },
-  ko:function(c){ return "신호 고정, "+c+". 내 세계에 오신 것을 환영합니다. 이름을 알려주세요."; },
-  fr:function(c){ return "Signal verrouillé, "+c+". Bienvenue dans mon monde. Dis-moi ton nom."; },
-  de:function(c){ return "Signal gesperrt, "+c+". Willkommen in meiner Welt. Sag mir deinen Namen."; },
-  es:function(c){ return "Señal bloqueada, "+c+". Bienvenido a mi mundo. Dime tu nombre."; }
+  zh:[function(c){ return "信号锁定，"+c+"。欢迎来到我的世界。"; },"在开始之前，告诉我你的名字，好吗？"],
+  en:[function(c){ return "Signal locked, "+c+". Welcome to my world."; },"Before we begin, tell me your name."],
+  ja:[function(){ return "ようこそ、私の世界へ。"; },"まず、お名前を教えてください。"],
+  ko:[function(){ return "내 세계에 오신 것을 환영합니다."; },"먼저 이름을 알려주세요."],
+  fr:[function(){ return "Bienvenue dans mon monde."; },"D'abord, dis-moi ton nom."],
+  de:[function(){ return "Willkommen in meiner Welt."; },"Sag mir zuerst deinen Namen."],
+  es:[function(){ return "Bienvenido a mi mundo."; },"Primero, dime tu nombre."]
 };
 function welcomeText(){
-  var g=GREETINGS[LOC.lang.slice(0,2)]||GREETINGS.en;
-  return g(locLabel());
+  var lang=LOC.lang.slice(0,2);
+  var g=GREETINGS[lang]||GREETINGS.en;
+  var care=weatherCareText();
+  var joiner=(lang==="zh"||lang==="ja")?"":" ";
+  return g[0](placeLabel())+(care?joiner+care:"")+joiner+g[1];
 }
 
 
@@ -552,6 +1071,158 @@ function updateSky(now){
     return {name:c.name, sub:c.sub, lines:c.lines, pts:pts,
       cAlt:altSum/pts.length, cAz:norm360(Math.atan2(sy,sx)*180/Math.PI)};
   });
+  showerState=currentShower(lst);
+}
+/* major meteor showers: radiant RA (hours) / Dec (deg), peak month-day,
+   and how many days either side of the peak still count as its season.
+   The radiant's azimuth/altitude come from the same alt-az math as the
+   constellations, so the guidance follows your city and the clock. */
+var METEOR_SHOWERS=[
+ {name:"象限仪座流星雨", ra:15.33, dec:49.5, peak:[1,3],  window:2},
+ {name:"天琴座流星雨",   ra:18.07, dec:34,   peak:[4,22], window:2},
+ {name:"宝瓶座η流星雨",  ra:22.53, dec:-1,   peak:[5,6],  window:3},
+ {name:"英仙座流星雨",   ra:3.20,  dec:58,   peak:[8,13], window:3},
+ {name:"猎户座流星雨",   ra:6.33,  dec:16,   peak:[10,21],window:3},
+ {name:"狮子座流星雨",   ra:10.13, dec:22,   peak:[11,17],window:2},
+ {name:"双子座流星雨",   ra:7.47,  dec:33,   peak:[12,14],window:3}
+];
+var showerState=null, showerAnnouncedKey="";
+function dayOfYear(m,d){
+  return [0,31,59,90,120,151,181,212,243,273,304,334][m-1]+d;
+}
+function localMonthDay(){
+  try{
+    var parts=new Intl.DateTimeFormat("en-CA",
+      {month:"numeric",day:"numeric",timeZone:LOC.tz}).formatToParts(new Date());
+    var m=1,d=1;
+    parts.forEach(function(pt){
+      if(pt.type==="month") m=parseInt(pt.value,10);
+      if(pt.type==="day") d=parseInt(pt.value,10);
+    });
+    return [m,d];
+  }catch(e){
+    var now=new Date(); return [now.getMonth()+1,now.getDate()];
+  }
+}
+function currentShower(lst){
+  var md=localMonthDay(), doy=dayOfYear(md[0],md[1]);
+  var active=null, next=null;
+  METEOR_SHOWERS.forEach(function(sh){
+    var peakDoy=dayOfYear(sh.peak[0],sh.peak[1]);
+    var diff=doy-peakDoy;
+    if(diff>182) diff-=365; if(diff<-182) diff+=365;
+    var until=((peakDoy-doy)%365+365)%365;
+    var pos=altAz(sh.ra,sh.dec,lst);
+    var entry={shower:sh,diff:diff,until:until,alt:pos.alt,az:pos.az};
+    if(Math.abs(diff)<=sh.window &&
+       (!active||Math.abs(diff)<Math.abs(active.diff))) active=entry;
+    if(!next||until<next.until) next=entry;
+  });
+  return {active:active,next:next};
+}
+/* one quiet sentence near the peak; no shower, no disturbance.
+   Announced at most once per shower per visit. */
+function maybeAnnounceShower(){
+  if(!S.entered) return;
+  updateSky(performance.now());
+  var cur=showerState&&showerState.active;
+  if(!cur) return;
+  var md=localMonthDay();
+  var key=cur.shower.name+"-"+md[0]+"-"+md[1];
+  if(showerAnnouncedKey===key) return;
+  showerAnnouncedKey=key;
+  var dir=dirName(cur.az), text;
+  if(LOC.lang.indexOf("zh")===0){
+    var when=cur.diff===0?"今晚有"+cur.shower.name+"，正到极大"
+      :(cur.diff<0?"明晚是"+cur.shower.name+"极大，今晚已经能看到"
+                  :cur.shower.name+"刚过极大，今晚还有流星");
+    text=when+"，往"+dir+"方天看"+
+      (cur.alt<2?"，辐射点还没升起来，晚一点再抬头。":"。");
+  }else{
+    text="The "+cur.shower.name.replace("流星雨","")+
+      " meteor shower is near its peak tonight — look toward the "+
+      dir+" sky.";
+  }
+  announceGalactic(text);
+}
+var showerReminderTimer=null;
+function scheduleShowerReminder(){
+  clearTimeout(showerReminderTimer);
+  /* let the welcome land first, then one sentence if a shower is on */
+  showerReminderTimer=setTimeout(maybeAnnounceShower,9000);
+}
+/* the radiant, marked in the orientation sky view, in the interface's
+   own quiet register: one small faint point of light with a hairline
+   ring, its name in small muted serif like the dialogue; if it is
+   off-screen the marker clamps to the edge and a short thin-line arrow
+   points the way to turn */
+function drawRadiantMarker(t,ppd,cosViewAlt,focusE){
+  if(!showerState) return;
+  var cur=showerState.active||
+    (WEATHER.sim==="meteor"?showerState.next:null);
+  if(!cur || cur.alt<-10) return;
+  var rx=CX+(norm180(cur.az-S.viewAz)*cosViewAlt-S.focusDx*focusE)*ppd;
+  var ry=CY+(-(cur.alt-S.viewAlt)-S.focusDy*focusE)*ppd;
+  var mx=Math.max(30,Math.min(W-58,rx)), my=Math.max(104,Math.min(H-132,ry));
+  var offscreen=(mx!==rx||my!==ry);
+  var breathe=reduced?0.5:0.5+0.5*Math.sin(t*1.4);
+  ctx.globalCompositeOperation="lighter";
+  ctx.lineWidth=1;
+  ctx.lineCap="round";
+  if(offscreen){
+    /* thin-line arrow: a short shaft from the point, two small barbs */
+    var ang=Math.atan2(ry-my,rx-mx);
+    var tipX=mx+Math.cos(ang)*15, tipY=my+Math.sin(ang)*15;
+    ctx.strokeStyle="rgba(198,226,255,"+(0.52+0.18*breathe)+")";
+    ctx.lineWidth=1.4;
+    ctx.beginPath();
+    ctx.moveTo(mx+Math.cos(ang)*4,my+Math.sin(ang)*4);
+    ctx.lineTo(tipX,tipY);
+    ctx.moveTo(tipX,tipY);
+    ctx.lineTo(tipX-Math.cos(ang-0.55)*6,tipY-Math.sin(ang-0.55)*6);
+    ctx.moveTo(tipX,tipY);
+    ctx.lineTo(tipX-Math.cos(ang+0.55)*6,tipY-Math.sin(ang+0.55)*6);
+    ctx.stroke();
+  }else{
+    /* breathing double ring and a small flare: findable at a glance,
+       still far quieter than the constellation stars */
+    ctx.strokeStyle="rgba(198,226,255,"+(0.34+0.16*breathe)+")";
+    ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.arc(mx,my,7+2*breathe,0,Math.PI*2); ctx.stroke();
+    ctx.strokeStyle="rgba(198,226,255,"+(0.13+0.07*breathe)+")";
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(mx,my,12.5+3*breathe,0,Math.PI*2); ctx.stroke();
+    var fl=15+4*breathe;
+    var fg=ctx.createLinearGradient(mx-fl,my,mx+fl,my);
+    fg.addColorStop(0,"rgba(220,238,255,0)");
+    fg.addColorStop(0.5,"rgba(220,238,255,"+(0.34+0.14*breathe)+")");
+    fg.addColorStop(1,"rgba(220,238,255,0)");
+    ctx.strokeStyle=fg;
+    ctx.beginPath(); ctx.moveTo(mx-fl,my); ctx.lineTo(mx+fl,my); ctx.stroke();
+    var fg2=ctx.createLinearGradient(mx,my-fl,mx,my+fl);
+    fg2.addColorStop(0,"rgba(220,238,255,0)");
+    fg2.addColorStop(0.5,"rgba(220,238,255,"+(0.26+0.11*breathe)+")");
+    fg2.addColorStop(1,"rgba(220,238,255,0)");
+    ctx.strokeStyle=fg2;
+    ctx.beginPath(); ctx.moveTo(mx,my-fl); ctx.lineTo(mx,my+fl); ctx.stroke();
+  }
+  ctx.fillStyle="rgba(240,246,255,"+(0.78+0.18*breathe)+")";
+  ctx.beginPath(); ctx.arc(mx,my,2,0,Math.PI*2); ctx.fill();
+  var label=cur.shower.name+"辐射点 · "+dirName(cur.az)+"方";
+  ctx.font="400 11px 'Noto Serif SC',serif";
+  ctx.textAlign="center";
+  var labelHalf=ctx.measureText(label).width/2+8;
+  var lx=Math.max(labelHalf,Math.min(W-labelHalf-44,mx));
+  var ly=my+(my>H-190?-20:26);
+  ctx.globalCompositeOperation="source-over";
+  ctx.lineJoin="round"; ctx.lineWidth=3.5;
+  ctx.strokeStyle="rgba(2,3,12,0.82)";
+  ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=7;
+  ctx.strokeText(label,lx,ly);
+  ctx.fillStyle="rgba(236,240,255,0.78)";
+  ctx.fillText(label,lx,ly);
+  ctx.globalCompositeOperation="lighter";
+  ctx.shadowBlur=0; ctx.textAlign="left"; ctx.globalAlpha=1;
 }
 function angDist(az1,alt1,az2,alt2){
   var dAz=norm180(az1-az2)*Math.cos(alt2*Math.PI/180), dAlt=alt1-alt2;
@@ -607,7 +1278,7 @@ var orientListening=false;
 function enableOrientation(){
   var DOE=window.DeviceOrientationEvent;
   if(!DOE){
-    hint("这台设备没有朝向传感器，拖动星云也能看星座");
+    hint("这台设备没有朝向传感器，星座就按此刻的天空停着");
     return;
   }
   function listen(){
@@ -617,20 +1288,97 @@ function enableOrientation(){
     window.addEventListener("deviceorientation",onOrientation,true);
     hint("抬起手机，慢慢转——对准星座，它会来到你面前，星云退到后面");
     setTimeout(function(){
-      if(!S.orientSeen) hint("还没读到朝向，拖动星云也能看星座");
+      if(!S.orientSeen) hint("还没读到朝向，星座先按此刻的天空停着");
     },2600);
   }
   if(typeof DOE.requestPermission==="function"){
     DOE.requestPermission().then(function(res){
       if(res==="granted") listen();
-      else hint("没拿到朝向权限，拖动星云也能看星座");
-    }).catch(function(){ hint("没拿到朝向权限，拖动星云也能看星座"); });
+      else hint("没拿到朝向权限，星座先按此刻的天空停着");
+    }).catch(function(){ hint("没拿到朝向权限，星座先按此刻的天空停着"); });
   }else listen();
+}
+
+/* the moon beside the nebula: dark disc, lit limb and terminator from
+   tonight's phase, its name and how much of it is lit underneath.
+   Deep at night a second quiet line says the nebula has gone soft. */
+function moonLitPath(mx,my,mr){
+  var k=Math.cos(2*Math.PI*MOON.phase);   /* terminator bulge */
+  ctx.beginPath();
+  if(MOON.phase<0.5){                     /* waxing: lit on the right */
+    ctx.arc(mx,my,mr,-Math.PI/2,Math.PI/2,false);
+    ctx.ellipse(mx,my,Math.abs(k)*mr,mr,0,Math.PI/2,
+      k>0?-Math.PI/2:Math.PI*1.5,k>0);
+  }else{                                  /* waning: lit on the left */
+    ctx.arc(mx,my,mr,Math.PI/2,Math.PI*1.5,false);
+    ctx.ellipse(mx,my,Math.abs(k)*mr,mr,0,Math.PI*1.5,
+      k<0?Math.PI/2:Math.PI/2,k>0);
+  }
+  ctx.closePath();
+}
+function drawMoon(t,focusE,nf){
+  var mr=W<640?19:25;
+  var mx=Math.min(W-mr-30,CX+R*1.48);
+  var my=Math.max(108,CY-R*1.02);
+  MOON.x=mx; MOON.y=my; MOON.r=mr;
+  var dim=(1-0.55*focusE)*(1-0.18*nf);
+  ctx.globalCompositeOperation="lighter";
+  var haloR=mr*3.4;
+  var halo=ctx.createRadialGradient(mx,my,0,mx,my,haloR);
+  var haloA=(0.03+0.13*MOON.illum)*dim;
+  halo.addColorStop(0,"rgba(255,240,210,"+haloA+")");
+  halo.addColorStop(1,"rgba(255,240,210,0)");
+  ctx.fillStyle=halo;
+  ctx.beginPath(); ctx.arc(mx,my,haloR,0,Math.PI*2); ctx.fill();
+  ctx.globalCompositeOperation="source-over";
+  /* the unlit disc, barely there, so a crescent still reads as a moon */
+  ctx.globalAlpha=dim;
+  ctx.fillStyle="rgba(178,188,224,0.13)";
+  ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="rgba(220,226,255,0.30)";
+  ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.stroke();
+  if(MOON.illum>0.004){
+    moonLitPath(mx,my,mr);
+    var lit=ctx.createRadialGradient(mx-mr*0.35,my-mr*0.35,mr*0.1,mx,my,mr*1.15);
+    lit.addColorStop(0,"rgba(255,250,236,0.98)");
+    lit.addColorStop(0.75,"rgba(244,234,210,0.95)");
+    lit.addColorStop(1,"rgba(222,208,182,0.92)");
+    ctx.fillStyle=lit; ctx.fill();
+    ctx.save();
+    moonLitPath(mx,my,mr); ctx.clip();
+    ctx.fillStyle="rgba(168,156,132,0.20)";
+    [[-0.32,-0.28,0.20],[0.28,-0.05,0.15],[-0.05,0.34,0.17],
+     [0.42,0.38,0.11],[-0.48,0.18,0.10]].forEach(function(c){
+      ctx.beginPath();
+      ctx.arc(mx+c[0]*mr,my+c[1]*mr,c[2]*mr,0,Math.PI*2); ctx.fill();
+    });
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+  /* name and lit fraction, in the interface's quiet register */
+  var label=MOON.name+" · 照亮 "+Math.round(MOON.illum*100)+"%";
+  ctx.font="300 10.5px 'Noto Serif SC',serif";
+  try{ ctx.letterSpacing="1px"; }catch(e){}
+  var lx=Math.max(64,Math.min(W-64,mx));
+  ctx.textAlign="center";
+  ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=7;
+  ctx.fillStyle="rgba(232,230,255,"+(0.62*dim)+")";
+  ctx.fillText(label,lx,my+mr+19);
+  if(nf>0.18){
+    ctx.font="300 9px 'Noto Sans SC',sans-serif";
+    ctx.fillStyle="rgba(226,224,255,"+(0.5*nf*dim)+")";
+    ctx.fillText("夜深了 · 星云放轻了",lx,my+mr+36);
+  }
+  ctx.shadowBlur=0;
+  try{ ctx.letterSpacing="0px"; }catch(e){}
+  ctx.textAlign="left";
+  ctx.globalCompositeOperation="lighter";
 }
 
 /* ---------------- particles ---------------- */
 var isMobile = Math.min(W,H) < 640;
-var N = reduced ? 1400 : (isMobile ? 3000 : 5600);
+var N = reduced ? 2200 : (isMobile ? 5000 : 9200);
 var parts = [];
 function gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)/1.5; }
 for(var i=0;i<N;i++){
@@ -648,19 +1396,263 @@ for(var i=0;i<N;i++){
     a = th; y = u*rr*0.82;
     parts.push({disc:false, rr:rr, a:a, y:y, x0:s*Math.cos(th)*rr, z0:s*Math.sin(th)*rr,
       sp:(0.5+Math.random())*0.05, ph:Math.random()*Math.PI*2,
-      sz:0.6+Math.random()*1.5, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
+      sz:0.4+Math.random()*1.0, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
       mx:0,my:0,hasMorph:false});
     continue;
   }
   parts.push({disc:true, rr:rr, a:a, y:y, x0:0,z0:0,
     sp:(0.35+Math.random()*0.8)*0.07/(0.35+rr), ph:Math.random()*Math.PI*2,
-    sz:0.55+Math.random()*1.6, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
+    sz:0.38+Math.random()*1.05, band:(Math.random()*3)|0, bucket:(Math.random()*32)|0,
     mx:0,my:0,hasMorph:false});
 }
 /* background stars */
 var bgStars = [];
-for(var j=0;j<260;j++) bgStars.push({x:Math.random(),y:Math.random(),r:Math.random()*0.95+0.25,
-  ph:Math.random()*Math.PI*2, tw:0.4+Math.random()*1.4, depth:0.3+Math.random()*0.7});
+for(var j=0;j<260;j++){
+  var bgDepth=0.3+Math.random()*0.7;
+  bgStars.push({x:Math.random(),y:Math.random(),r:Math.random()*0.95+0.25,
+    ph:Math.random()*Math.PI*2, tw:0.25+Math.random()*0.55, depth:bgDepth,
+    /* one slow sky-wide drift (nearer stars a touch faster) with only a
+       whisper of individual wander, so the field moves like a real night
+       sky rather than dust; fractions of the screen per second */
+    vx:-(0.00016+0.0002*bgDepth)+(Math.random()-0.5)*0.00007,
+    vy:(0.00003+0.00005*bgDepth)+(Math.random()-0.5)*0.00005});
+}
+
+/* weather living in the nebula: rain threads slanting through it,
+   snow drifting down through the starlight, fog veils muting it,
+   a clear night letting it shine harder. Positions are fractions of
+   the screen, drawn brighter near the nebula; how much of each pool
+   shows follows the eased WEATHER amounts, so the sky changes over
+   seconds, never with a cut. */
+var rainDrops=[], snowFlakes=[], fogPuffs=[];
+var rainCount=reduced?36:(isMobile?90:150), snowCount=reduced?30:(isMobile?80:130);
+for(var rd=0;rd<rainCount;rd++) rainDrops.push({
+  x:Math.random(), y:Math.random(), len:10+Math.random()*17,
+  sp:0.5+Math.random()*0.55, a:0.5+Math.random()*0.5});
+for(var sf=0;sf<snowCount;sf++) snowFlakes.push({
+  x:Math.random(), y:Math.random(), r:0.8+Math.random()*1.7,
+  sp:0.016+Math.random()*0.03, ph:Math.random()*Math.PI*2,
+  sway:0.5+Math.random()*0.9});
+for(var fp2=0;fp2<7;fp2++) fogPuffs.push({
+  x:0.12+Math.random()*0.76, y:0.16+Math.random()*0.58,
+  r:0.3+Math.random()*0.24, ph:Math.random()*Math.PI*2,
+  sp:0.05+Math.random()*0.06});
+/* wind streamlines: long curved threads racing left to right through
+   the nebula when the wind preview (or a windy rain) is blowing */
+var windStreaks=[];
+var windCount=reduced?16:(isMobile?34:52);
+for(var ws=0;ws<windCount;ws++) windStreaks.push({
+  x:Math.random()*1.3-0.15, y:0.08+Math.random()*0.78,
+  len:70+Math.random()*150, sp:0.34+Math.random()*0.5,
+  ph:Math.random()*Math.PI*2, a:0.4+Math.random()*0.6});
+function drawWeather(now,dt,t,cx,cy){
+  var near=Math.min(W,H);
+  function prox(x,y){
+    var d=Math.hypot(x-cx,y-cy);
+    return Math.max(0.16,Math.min(1,1.28-d/(near*1.02)));
+  }
+  /* aurora: green-violet curtains breathing across the top of the sky,
+     and the nebula itself tinted green and purple. In a solar storm the
+     curtains surge and the whole signal flickers with scanline shiver. */
+  if(WEATHER.aurora>0.012){
+    var surge=1+WEATHER.storm*(0.4*Math.sin(t*1.7)+0.25*Math.sin(t*4.3+1.2));
+    ctx.globalCompositeOperation="lighter";
+    for(var ab=0;ab<4;ab++){
+      var baseY=H*(0.07+ab*0.075)+Math.sin(t*0.24+ab*1.7)*H*0.016;
+      var thick=H*(0.13-ab*0.018)*(1+0.18*Math.sin(t*0.4+ab*2.1));
+      var agrad=ctx.createLinearGradient(0,baseY,0,baseY+thick);
+      var aAlpha=0.16*WEATHER.aurora*surge*(1-ab*0.17);
+      agrad.addColorStop(0,"rgba(90,255,175,0)");
+      agrad.addColorStop(0.32,"rgba(90,255,175,"+aAlpha+")");
+      agrad.addColorStop(0.68,"rgba(150,120,255,"+(aAlpha*0.75)+")");
+      agrad.addColorStop(1,"rgba(190,90,255,0)");
+      ctx.fillStyle=agrad;
+      ctx.beginPath();
+      for(var ax=0;ax<=W;ax+=Math.max(18,W/42)){
+        var ay=baseY+Math.sin(ax/W*5.2+t*0.55+ab*1.9)*H*0.028
+          +Math.sin(ax/W*11.7-t*0.9+ab)*H*0.011;
+        if(ax===0) ctx.moveTo(ax,ay); else ctx.lineTo(ax,ay);
+      }
+      for(var ax2=W;ax2>=0;ax2-=Math.max(18,W/42)){
+        var ay2=baseY+thick+Math.sin(ax2/W*5.2+t*0.55+ab*1.9+0.7)*H*0.034;
+        ctx.lineTo(ax2,ay2);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    /* green-violet light washing over the nebula */
+    var tintR=Math.min(W,H)*0.62;
+    var tint=ctx.createRadialGradient(cx,cy,0,cx,cy,tintR);
+    tint.addColorStop(0,"rgba(110,255,190,"+(0.075*WEATHER.aurora*surge)+")");
+    tint.addColorStop(0.55,"rgba(160,120,255,"+(0.055*WEATHER.aurora*surge)+")");
+    tint.addColorStop(1,"rgba(160,120,255,0)");
+    ctx.fillStyle=tint;
+    ctx.beginPath(); ctx.arc(cx,cy,tintR,0,Math.PI*2); ctx.fill();
+  }
+  if(WEATHER.storm>0.012 && !reduced){
+    /* signal interference: brief dropouts and drifting scanlines */
+    var hash=Math.sin(Math.floor(t*11)*127.1)*43758.5453;
+    var dropout=(hash-Math.floor(hash))>0.84?0.16:0;
+    if(dropout){
+      ctx.globalCompositeOperation="source-over";
+      ctx.fillStyle="rgba(2,3,10,"+(dropout*WEATHER.storm)+")";
+      ctx.fillRect(0,0,W,H);
+      ctx.globalCompositeOperation="lighter";
+    }
+    ctx.fillStyle="rgba(170,255,220,"+(0.045*WEATHER.storm)+")";
+    for(var sl=0;sl<3;sl++){
+      var sy=((t*0.13+sl*0.37)%1)*H;
+      ctx.fillRect(0,sy,W,1.4);
+    }
+  }
+  /* fog: soft veils drifting across the nebula, muting what is behind */
+  if(WEATHER.fog>0.012){
+    ctx.globalCompositeOperation="source-over";
+    for(var i=0;i<fogPuffs.length;i++){
+      var puff=fogPuffs[i];
+      var px=(puff.x+Math.sin(t*puff.sp+puff.ph)*0.045)*W;
+      var py=(puff.y+Math.cos(t*puff.sp*0.8+puff.ph)*0.03)*H;
+      var pr=puff.r*near*(1+0.08*Math.sin(t*0.11+puff.ph));
+      var grad=ctx.createRadialGradient(px,py,0,px,py,pr);
+      var fa=0.1*WEATHER.fog;
+      grad.addColorStop(0,"rgba(198,202,226,"+fa+")");
+      grad.addColorStop(0.6,"rgba(188,194,220,"+(fa*0.45)+")");
+      grad.addColorStop(1,"rgba(188,194,220,0)");
+      ctx.fillStyle=grad;
+      ctx.beginPath(); ctx.arc(px,py,pr,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation="lighter";
+  }
+  /* wind: curved streamlines racing through the nebula, swelling and
+     easing with the gusts */
+  if(WEATHER.wind>0.012){
+    var activeWind=Math.floor(windStreaks.length*Math.min(1,WEATHER.wind*1.2));
+    ctx.lineCap="round";
+    for(var w2=0;w2<windStreaks.length;w2++){
+      var streak=windStreaks[w2];
+      streak.x+=dt*streak.sp*(0.35+windGust*1.15)*(reduced?0.4:1);
+      if(streak.x>1.18){ streak.x=-0.22-Math.random()*0.1; streak.y=0.08+Math.random()*0.78; }
+      if(w2>=activeWind) continue;
+      var wx=streak.x*W, wy=(streak.y+Math.sin(t*1.6+streak.ph)*0.008)*H;
+      var wlen=streak.len*(0.55+windGust*0.8);
+      var wgrad=ctx.createLinearGradient(wx,wy,wx+wlen,wy-wlen*0.1);
+      var wAlpha=0.3*WEATHER.wind*streak.a*prox(wx+wlen*0.5,wy)*(0.55+0.45*windGust);
+      wgrad.addColorStop(0,"rgba(205,228,255,0)");
+      wgrad.addColorStop(0.55,"rgba(205,228,255,"+wAlpha+")");
+      wgrad.addColorStop(1,"rgba(255,238,214,0)");
+      ctx.strokeStyle=wgrad;
+      ctx.lineWidth=1.15;
+      ctx.beginPath();
+      ctx.moveTo(wx,wy);
+      ctx.quadraticCurveTo(wx+wlen*0.5,wy-wlen*0.16+Math.sin(t*2.2+streak.ph)*5,
+        wx+wlen,wy-wlen*0.08);
+      ctx.stroke();
+    }
+  }
+  /* rain: fine threads slanting through the nebula, brighter near it;
+     the wind bends them sideways as it rises */
+  if(WEATHER.rain>0.012){
+    var activeRain=Math.floor(rainDrops.length*Math.min(1,WEATHER.rain*1.15));
+    var fall=(reduced?0.35:1)*(0.75+WEATHER.heavyVis*0.55);
+    ctx.lineWidth=1;
+    for(var r2=0;r2<rainDrops.length;r2++){
+      var drop=rainDrops[r2];
+      drop.y+=dt*drop.sp*fall;
+      drop.x+=dt*(windGust*0.3-0.045)*fall;
+      if(drop.y>1.04){ drop.y=-0.04; drop.x=Math.random()*1.05; }
+      if(drop.x<-0.04) drop.x+=1.08;
+      if(drop.x>1.06) drop.x-=1.1;
+      if(r2>=activeRain) continue;
+      var dx=drop.x*W, dy=drop.y*H, len=drop.len*(0.7+WEATHER.heavyVis*0.5);
+      ctx.strokeStyle="rgba(174,205,255,"+(0.34*WEATHER.rain*drop.a*prox(dx,dy))+")";
+      ctx.beginPath();
+      ctx.moveTo(dx+len*(0.16-windGust*0.85),dy-len);
+      ctx.lineTo(dx,dy);
+      ctx.stroke();
+    }
+  }
+  /* snow: slow flakes swaying down through the starlight */
+  if(WEATHER.snow>0.012){
+    var activeSnow=Math.floor(snowFlakes.length*Math.min(1,WEATHER.snow*1.15));
+    for(var s2=0;s2<snowFlakes.length;s2++){
+      var flake=snowFlakes[s2];
+      flake.y+=dt*flake.sp*(reduced?0.4:1);
+      flake.x+=Math.sin(t*flake.sway+flake.ph)*dt*0.008+dt*windGust*0.14;
+      if(flake.y>1.03){ flake.y=-0.03; flake.x=Math.random(); }
+      if(flake.x<-0.03) flake.x+=1.06;
+      if(flake.x>1.03) flake.x-=1.06;
+      if(s2>=activeSnow) continue;
+      var fx=flake.x*W, fy=flake.y*H;
+      var fAlpha=0.55*WEATHER.snow*prox(fx,fy)*(0.45+flake.r/3.4);
+      if(flake.r>1.8){
+        ctx.globalAlpha=fAlpha*0.5;
+        var glowSize=flake.r*4.2;
+        ctx.drawImage(sprites[18],fx-glowSize,fy-glowSize,glowSize*2,glowSize*2);
+      }
+      ctx.globalAlpha=fAlpha;
+      ctx.fillStyle="#f2f6ff";
+      ctx.beginPath(); ctx.arc(fx,fy,flake.r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+}
+
+/* occasional meteors: one streaks across every so often, head bright,
+   tail dissolving — the sky doing something on its own */
+var meteors=[], nextMeteorAt=performance.now()+4200, nextShowerAt=0;
+function spawnMeteor(now,shower){
+  var x=W*(0.08+Math.random()*0.84), y=H*(0.04+Math.random()*0.42);
+  var vx,vy;
+  var cur=showerState&&(showerState.active||showerState.next);
+  if(shower && cur){
+    /* shower meteors stream away from the radiant point */
+    var ppd=Math.min(W,H)*0.9/60*S.zoom*0.82;
+    var radX=CX+norm180(cur.az-S.viewAz)*Math.cos(S.viewAlt*Math.PI/180)*ppd;
+    var radY=CY-(cur.alt-S.viewAlt)*ppd;
+    var dx=x-radX, dy=y-radY, dd=Math.hypot(dx,dy)||1;
+    if(dd<90){ x+=dx/dd*110; y+=dy/dd*110; dx=x-radX; dy=y-radY; dd=Math.hypot(dx,dy)||1; }
+    var speed=430+Math.random()*330;
+    vx=dx/dd*speed; vy=dy/dd*speed;
+    if(vy<40) vy=40+Math.random()*90;   /* keep them falling */
+  }else{
+    var fromLeft=Math.random()<0.5;
+    vx=(fromLeft?1:-1)*(340+Math.random()*260); vy=190+Math.random()*150;
+  }
+  meteors.push({x:x,y:y,vx:vx,vy:vy,born:now,
+    life:(shower?750:900)+Math.random()*500,shower:!!shower});
+}
+function drawMeteors(now,dt){
+  var shower=WEATHER.meteor>0.04;
+  if(reduced && !shower) return;
+  if(shower && now>=nextShowerAt && meteors.length<(reduced?5:15)){
+    var burst=1+((Math.random()*3)|0);
+    for(var bi=0;bi<burst;bi++) spawnMeteor(now,true);
+    nextShowerAt=now+(reduced?900:260)+Math.random()*(reduced?900:520)/Math.max(0.25,WEATHER.meteor);
+  }
+  if(now>=nextMeteorAt && meteors.length<2){
+    spawnMeteor(now,false);
+    nextMeteorAt=now+(7000+Math.random()*9000)*(1+NIGHT.factor);
+  }
+  for(var mi=meteors.length-1;mi>=0;mi--){
+    var m=meteors[mi], age=(now-m.born)/m.life;
+    if(age>=1){ meteors.splice(mi,1); continue; }
+    var hx=m.x+m.vx*(now-m.born)/1000, hy=m.y+m.vy*(now-m.born)/1000;
+    var fade=Math.sin(Math.min(1,age)*Math.PI);
+    var tailLen=(130+90*fade)*(m.shower?1.25:1);
+    var sp2=Math.hypot(m.vx,m.vy), ux=m.vx/sp2, uy=m.vy/sp2;
+    var tg=ctx.createLinearGradient(hx,hy,hx-ux*tailLen,hy-uy*tailLen);
+    tg.addColorStop(0,"rgba(255,250,238,"+(0.85*fade)+")");
+    tg.addColorStop(0.25,"rgba(205,225,255,"+(0.4*fade)+")");
+    tg.addColorStop(1,"rgba(180,205,255,0)");
+    ctx.strokeStyle=tg; ctx.lineWidth=1.8; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(hx-ux*tailLen,hy-uy*tailLen); ctx.stroke();
+    ctx.globalAlpha=0.75*fade;
+    ctx.drawImage(sprites[18],hx-11,hy-11,22,22);
+    ctx.globalAlpha=fade;
+    ctx.fillStyle="#fffdf6";
+    ctx.beginPath(); ctx.arc(hx,hy,1.7,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+}
 
 /* palette sprites, regenerated when warmth bucket changes */
 var sprites = [], spriteWarmth = -1;
@@ -678,9 +1670,10 @@ function buildSprites(warmth){
     var cv = document.createElement("canvas"); cv.width=cv.height=32;
     var g = cv.getContext("2d");
     var grad = g.createRadialGradient(16,16,0,16,16,16);
-    grad.addColorStop(0,"rgba(255,255,255,0.72)");
-    grad.addColorStop(0.25,"rgba("+c[0]+","+c[1]+","+c[2]+",0.72)");
-    grad.addColorStop(0.6,"rgba("+c[0]+","+c[1]+","+c[2]+",0.22)");
+    grad.addColorStop(0,"rgba(255,255,255,0.98)");
+    grad.addColorStop(0.16,"rgba("+c[0]+","+c[1]+","+c[2]+",0.96)");
+    grad.addColorStop(0.36,"rgba("+c[0]+","+c[1]+","+c[2]+",0.52)");
+    grad.addColorStop(0.60,"rgba("+c[0]+","+c[1]+","+c[2]+",0.11)");
     grad.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
     g.fillStyle = grad; g.fillRect(0,0,32,32);
     sprites.push(cv);
@@ -689,17 +1682,123 @@ function buildSprites(warmth){
 }
 buildSprites(S.warmth);
 
-/* ---------------- memory stars ---------------- */
+/* ---------------- memory stars ----------------
+   Every sentence becomes a star that stays in the nebula. Real
+   sentences (yours and the nebula's replies, )
+   are kept in localStorage, so they are still shining next visit;
+   tapping a star brings its sentence back beside it. Storage can be
+   unavailable (private windows, sandboxes) — then the stars simply
+   live for this visit, as before. */
 var memoryStars = [], flights = [];
-function addMemoryStar(text, who){
+var STAR_STORE_KEY="xingyu-memory-stars-v1", STAR_STORE_MAX=160;
+var restoredStarCount=0, selectedStar=null;
+function updateStarCount(){
+  starCountEl.textContent = memoryStars.length
+    ? "已留下 " + memoryStars.length + " 颗星" : "还没有留下星星";
+}
+function saveMemoryStars(){
+  try{
+    var kept=memoryStars.filter(function(st){ return st.persist; })
+      .slice(-STAR_STORE_MAX)
+      .map(function(st){
+        return {text:st.text, who:st.who, nx:st.nx, ny:st.ny, at:st.at};
+      });
+    window.localStorage.setItem(STAR_STORE_KEY, JSON.stringify(kept));
+  }catch(e){ /* storage unavailable: stars live for this visit only */ }
+}
+function loadMemoryStars(){
+  try{
+    var raw=window.localStorage.getItem(STAR_STORE_KEY);
+    if(!raw) return;
+    var list=JSON.parse(raw);
+    if(!Array.isArray(list)) return;
+    list.slice(-STAR_STORE_MAX).forEach(function(item){
+      if(!item || typeof item.text!=="string" || !item.text) return;
+      memoryStars.push({
+        text:item.text, who:item.who==="user"?"user":"nebula",
+        nx:typeof item.nx==="number"?item.nx:0,
+        ny:typeof item.ny==="number"?item.ny:0,
+        at:typeof item.at==="number"?item.at:0,
+        born:performance.now()-4000, ph:Math.random()*Math.PI*2,
+        warm:S.warmth, persist:true, sx:-9999, sy:-9999});
+    });
+    restoredStarCount=memoryStars.length;
+  }catch(e){ /* unreadable store: start with a clear sky */ }
+  updateStarCount();
+  if(restoredStarCount){
+    var note=document.querySelector(".entryNote");
+    if(note) note.textContent="上次留下的 "+restoredStarCount+
+      " 颗星还在，点一颗回看 · 请戴耳机";
+  }
+}
+function addMemoryStar(text, who, persist, delayMs){
   var idx = memoryStars.length;
   var ang = idx*2.39996 + 0.7;                       // golden angle
-  var rad = 0.46 + Math.min(idx*0.038, 0.36);
+  /* radii scattered by a second irrational step, so a sky full of
+     kept sentences spreads out instead of crowding one ring */
+  var rad = 0.44 + 0.40*((idx*0.754877666)%1);
   var star = { text:text, who:who, nx:Math.cos(ang)*rad, ny:Math.sin(ang)*rad*0.72,
-               born:performance.now(), ph:Math.random()*Math.PI*2, warm:S.warmth };
+               born:performance.now()+(delayMs||0), ph:Math.random()*Math.PI*2,
+               warm:S.warmth, persist:!!persist, at:Date.now(), sx:-9999, sy:-9999 };
   memoryStars.push(star);
-  flights.push({star:star, t0:performance.now(), dur:1500});
-  starCountEl.textContent = "已留下 " + memoryStars.length + " 颗星";
+  flights.push({star:star, t0:performance.now()+(delayMs||0), dur:1500});
+  updateStarCount();
+  if(persist) saveMemoryStars();
+  return star;
+}
+/* one star per sentence, flights staggered so they leave one by one */
+function addSentenceStars(text, who, persist){
+  var parts=splitSentences(text).slice(0,6);
+  if(!parts.length) parts=[text];
+  parts.forEach(function(part,i){
+    addMemoryStar(part, who, persist, i*260);
+  });
+}
+loadMemoryStars();
+/* tapping a star: its sentence returns, with who said it and when */
+var starReviewEl=document.getElementById("starReview"), starReviewTimer=null;
+function starWhenText(at){
+  if(!at) return "";
+  var d=new Date(at), now=new Date();
+  var hh=String(d.getHours()).padStart(2,"0"),
+      mm=String(d.getMinutes()).padStart(2,"0");
+  var dayMs=86400000;
+  var startToday=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  var startThat=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  var day=startThat===startToday?"今天"
+    :(startToday-startThat===dayMs?"昨天"
+    :(d.getMonth()+1)+"月"+d.getDate()+"日");
+  return " · "+day+" "+hh+":"+mm;
+}
+function showStarReview(star){
+  selectedStar=star;
+  starReviewEl.className="show "+star.who;
+  starReviewEl.querySelector(".srMeta").textContent=
+    (star.who==="user"?"你说的":"星语说的")+starWhenText(star.at);
+  starReviewEl.querySelector(".srText").textContent=star.text;
+  /* beside its star, kept on screen */
+  starReviewEl.style.left="0px"; starReviewEl.style.top="0px";
+  var w=starReviewEl.offsetWidth, h=starReviewEl.offsetHeight;
+  var x=star.sx+18, y=star.sy-h/2;
+  if(x+w>W-16) x=star.sx-w-18;
+  x=Math.max(16,Math.min(W-w-16,x));
+  y=Math.max(72,Math.min(H-h-96,y));
+  starReviewEl.style.left=x+"px"; starReviewEl.style.top=y+"px";
+  clearTimeout(starReviewTimer);
+  starReviewTimer=setTimeout(hideStarReview,7000);
+}
+function hideStarReview(){
+  selectedStar=null;
+  starReviewEl.classList.remove("show");
+  clearTimeout(starReviewTimer);
+}
+function memoryStarAt(x,y){
+  var best=null,bestD=30;
+  memoryStars.forEach(function(st){
+    var d=Math.hypot(st.sx-x,st.sy-y);
+    if(d<bestD){ bestD=d; best=st; }
+  });
+  return best;
 }
 function starXY(st){
   return [CX + st.nx*Math.min(W,H)*0.54 + S.parX*14*st.nx,
@@ -737,6 +1836,7 @@ function morphToWord(word){
 
 /* ---------------- audio: mic analysis + ambient pad ---------------- */
 var audioCtx=null, analyser=null, micStream=null, freqData=null, timeData=null, padGain=null;
+var stormHumGain=null, stormCrackleGain=null, stormAudioAt=0;
 function initAudio(){
   if(audioCtx) { if(audioCtx.state==="suspended") audioCtx.resume(); return; }
   var AC = window.AudioContext || window.webkitAudioContext;
@@ -758,7 +1858,39 @@ function initAudio(){
     lfo.connect(lg); lg.connect(og.gain);
     o.connect(og); og.connect(padGain); o.start(); lfo.start();
   });
-  padGain.gain.linearRampToValueAtTime(S.sound?0.016:0, audioCtx.currentTime+3);
+  padGain.gain.linearRampToValueAtTime(S.sound?padLevel():0, audioCtx.currentTime+3);
+  /* solar storm sound, silent until a storm: low hum + electric crackle,
+     gains driven from the frame loop by WEATHER.storm */
+  stormHumGain=audioCtx.createGain(); stormHumGain.gain.value=0;
+  stormHumGain.connect(audioCtx.destination);
+  [48,96].forEach(function(f,i){
+    var o=audioCtx.createOscillator(); o.type="sine"; o.frequency.value=f;
+    var og=audioCtx.createGain(); og.gain.value=i?0.35:1;
+    o.connect(og); og.connect(stormHumGain); o.start();
+  });
+  var noiseLen=audioCtx.sampleRate*2;
+  var noiseBuf=audioCtx.createBuffer(1,noiseLen,audioCtx.sampleRate);
+  var nd=noiseBuf.getChannelData(0);
+  for(var ni=0;ni<noiseLen;ni++) nd[ni]=(Math.random()*2-1)*(Math.random()<0.06?1:0.25);
+  var noise=audioCtx.createBufferSource();
+  noise.buffer=noiseBuf; noise.loop=true;
+  var bp=audioCtx.createBiquadFilter(); bp.type="bandpass";
+  bp.frequency.value=2900; bp.Q.value=0.7;
+  stormCrackleGain=audioCtx.createGain(); stormCrackleGain.gain.value=0;
+  noise.connect(bp); bp.connect(stormCrackleGain);
+  stormCrackleGain.connect(audioCtx.destination);
+  noise.start();
+}
+function padLevel(){ return 0.016*(1-0.55*NIGHT.factor); }
+function updateStormAudio(now){
+  if(!audioCtx || !stormHumGain) return;
+  if(now-stormAudioAt<130) return;
+  stormAudioAt=now;
+  var on=S.sound?WEATHER.storm:0, ct=audioCtx.currentTime;
+  stormHumGain.gain.setTargetAtTime(on*0.021,ct,0.4);
+  /* crackle sputters: random little bursts over the hum */
+  var sputter=Math.random()<0.55?Math.random()*Math.random():0.04;
+  stormCrackleGain.gain.setTargetAtTime(on*0.016*sputter,ct,0.03);
 }
 function readMic(){
   if(!analyser || !micStream) return false;
@@ -790,12 +1922,13 @@ if(synth){ pickVoice(); synth.onvoiceschanged = pickVoice; }
 var ttsAudio=null;
 function speak(text, done){
   showCaption(text, "nebula");
-  setMode("speaking","星云在说话");
+  setMode("speaking");
   S.speaking = true; stopListening();
   var finished=false;
   function finish(){ if(finished) return; finished=true; S.speaking=false; if(done) done(); }
-  if(!S.sound){ setTimeout(finish, Math.max(1600, text.length*190)); return; }
-  /* backend voice first (BreezeBlue on tryworld.cn), browser voice fallback */
+  if(!S.sound){ setTimeout(finish, Math.max(1600, text.length*(190+70*NIGHT.factor))); return; }
+  /* backend voice first (BreezeBlue on tryworld.cn), browser voice fallback;
+     deep night makes it lighter and slower either way */
   fetch("/api/tts",{method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({text:text.slice(0,240),language:LOC.lang})})
   .then(function(r){ if(!r.ok) throw new Error("tts "+r.status); return r.blob(); })
@@ -803,6 +1936,8 @@ function speak(text, done){
     if(finished) return;
     var url=URL.createObjectURL(blob);
     ttsAudio=new Audio(url);
+    ttsAudio.volume=1-0.35*NIGHT.factor;
+    ttsAudio.playbackRate=WEATHER.stormT>0.5?0.96-0.08*NIGHT.factor:1-0.10*NIGHT.factor;
     ttsAudio.onended=function(){ URL.revokeObjectURL(url); finish(); };
     ttsAudio.onerror=function(){ URL.revokeObjectURL(url); speakBrowser(text,finish); };
     var p=ttsAudio.play();
@@ -817,21 +1952,44 @@ function speakBrowser(text, finish){
     synth.cancel();
     var u = new SpeechSynthesisUtterance(text);
     u.lang=LOC.lang; if(zhVoice) u.voice=zhVoice;
-    u.rate=0.92; u.pitch=1.06; u.volume=1;
+    var nf=NIGHT.factor;
+    if(WEATHER.stormT>0.5){ u.rate=0.87-0.10*nf; u.pitch=1.0-0.05*nf; u.volume=0.97-0.32*nf; }
+    else{ u.rate=0.92-0.15*nf; u.pitch=1.06-0.08*nf; u.volume=1-0.35*nf; }
     u.onend=finish; u.onerror=finish;
     synth.speak(u);
-    setTimeout(finish, Math.max(4000, text.length*420)); /* safety */
+    setTimeout(finish, Math.max(4000, text.length*420));
   }catch(e){ setTimeout(finish, 1800); }
 }
 
-/* ---------------- speech in ---------------- */
+/* galactic weather arrives out loud: one sentence, spoken and shown in
+   the dialogue stream together. Waits for the nebula to finish whatever
+   it is saying, then hands listening back if it took it. */
+var announceToken=0;
+function announceGalactic(text){
+  var token=++announceToken, tries=0;
+  (function attempt(){
+    if(token!==announceToken || !S.entered) return;
+    if(S.speaking && tries<24){ tries++; setTimeout(attempt,700); return; }
+    var wasListening=S.listening||recogWanted;
+    speak(text,function(){
+      if(!S.entered) return;
+      if(wasListening) startListening();
+      else setMode("idle");
+    });
+  })();
+}
+
+/* ---------------- speech in ----------------
+   Record with MediaRecorder, transcribe on the backend
+   (/api/transcribe); browser recognition only as fallback. */
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var recog=null, recogWanted=false;
-var recActive=false, recorder2=null, recChunks2=[], recOnset=0, recLastVoice=0, recStartAt=0, recTimer2=null, recUploading=false;
+var recActive=false, recorder2=null, recChunks2=[], recOnset=0,
+    recLastVoice=0, recStartAt=0, recTimer2=null, recUploading=false;
 function recMime2(){ var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
   for(var i=0;i<c.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
 function startRecorder(){
-  if(recActive||!micStream||!window.MediaRecorder||S.speaking||S.demo) return false;
+  if(recActive||!micStream||!window.MediaRecorder||S.speaking) return false;
   try{ var mime=recMime2(); recorder2=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined); }
   catch(e){ return false; }
   recChunks2=[]; recOnset=0; recStartAt=Date.now(); recActive=true;
@@ -840,11 +1998,11 @@ function startRecorder(){
     var chunks=recChunks2; recChunks2=[]; recActive=false;
     if(recOnset&&chunks.length&&!recUploading){
       uploadRec(new Blob(chunks,{type:recorder2.mimeType||"audio/webm"}));
-    } else if(S.entered&&!S.demo&&!S.speaking){ startListening(); }
+    } else if(S.entered&&!S.speaking){ startListening(); }
     recOnset=0;
   };
   try{ recorder2.start(250); }catch(e){ recActive=false; return false; }
-  S.listening=true; setMode("listening","在听你说"); hint("说吧，我在听");
+  S.listening=true; setMode("listening"); hint("说吧，我在听");
   clearInterval(recTimer2);
   recTimer2=setInterval(function(){
     if(!recActive||S.speaking) return;
@@ -859,8 +2017,8 @@ function startRecorder(){
   return true;
 }
 function uploadRec(blob){
-  if(blob.size<3000){ if(S.entered&&!S.demo&&!S.speaking) startListening(); return; }
-  recUploading=true; setMode("thinking","星云在想");
+  if(blob.size<3000){ if(S.entered&&!S.speaking) startListening(); return; }
+  recUploading=true; setMode("thinking");
   fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
     {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
   .then(function(r){ if(!r.ok) throw new Error("stt "+r.status); return r.json(); })
@@ -868,24 +2026,21 @@ function uploadRec(blob){
     recUploading=false;
     var t=String(d.text||"").trim();
     if(t) handleUtterance(t);
-    else if(S.entered&&!S.demo&&!S.speaking) startListening();
+    else if(S.entered&&!S.speaking) startListening();
   })
   .catch(function(){
     recUploading=false;
-    /* backend STT failed: browser recognition fallback, else keep listening */
-    if(SR&&S.entered&&!S.demo&&!S.speaking) startBrowserRecog();
-    else if(S.entered&&!S.demo&&!S.speaking) setTimeout(startListening,1500);
+    if(SR&&S.entered&&!S.speaking) startBrowserRecog();
+    else if(S.entered&&!S.speaking) setTimeout(startListening,1500);
   });
 }
 function startListening(){
-  if(S.demo) return;
-  if(S.speaking) return;
+  if(S.speaking||!S.entered) return;
   if(micStream&&window.MediaRecorder){ if(startRecorder()) return; }
   startBrowserRecog();
 }
 function startBrowserRecog(){
-  if(S.demo) return;
-  if(!SR){ enterDemo("这个浏览器听不懂语音，我先用演示陪你看。"); return; }
+  if(!SR){ hint("这个浏览器听不懂语音，换个浏览器试试"); return; }
   if(S.speaking) return;
   recogWanted = true;
   if(!recog){
@@ -902,25 +2057,23 @@ function startBrowserRecog(){
     };
     recog.onerror = function(ev){
       S.listening=false;
-      if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
-        enterDemo("没拿到麦克风，我先用演示陪你看。");
-      }
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed")
+        hint("没拿到麦克风，检查一下浏览器权限");
     };
     recog.onend = function(){
       S.listening=false;
-      if(recogWanted && S.entered && !S.speaking && !S.demo){
+      if(recogWanted && S.entered && !S.speaking){
         setTimeout(function(){ if(recogWanted) startListening(); }, 350);
       }
     };
   }
-  try{ recog.start(); S.listening=true; setMode("listening","在听你说"); hint("说吧，我在听"); }
+  try{ recog.start(); S.listening=true; setMode("listening"); hint("说吧，我在听"); }
   catch(e){ /* already running */ }
 }
 function stopListening(){
-  if(recActive){ clearInterval(recTimer2); recOnset=0;
-    try{ if(recorder2&&recorder2.state!=="inactive") recorder2.stop(); }catch(e){}
-    recActive=false; }
   recogWanted=false;
+  if(recActive){ clearInterval(recTimer2); recOnset=0;
+    try{ recorder2.stop(); }catch(e){ recActive=false; } }
   if(recog && S.listening){ try{ recog.stop(); }catch(e){} }
   S.listening=false;
 }
@@ -928,7 +2081,7 @@ function stopListening(){
 /* ---------------- dialogue stream ----------------
    Plain text, no bubbles: the nebula speaks from the left, you from the
    right. Each new line rises in at the bottom and slowly pushes the
-   older lines up (FLIP), fading them by age; at most five stay. The
+   older lines up (FLIP), fading them by age; at most four stay. The
    nebula's sentences enter one at a time at speaking pace, so the
    welcome drifts up line by line. Live interim speech holds a faint
    right-hand line that the final sentence settles into. */
@@ -942,7 +2095,7 @@ function splitSentences(text){
   return parts.map(function(p){ return p.trim(); }).filter(function(p){ return p.length; });
 }
 function restyleDialogue(){
-  var lines=dialogueEl.children, op=[0.95,0.58,0.36,0.2,0.1];
+  var lines=dialogueEl.children, op=[0.95,0.58,0.32,0.14];
   for(var i=0;i<lines.length;i++){
     var age=lines.length-1-i;
     lines[i].style.opacity=lines[i].classList.contains("enter")
@@ -952,7 +2105,7 @@ function restyleDialogue(){
 function pushLine(text, who){
   var olds=Array.prototype.slice.call(dialogueEl.children);
   var oldTops=olds.map(function(el){ return el.getBoundingClientRect().top; });
-  while(dialogueEl.children.length>=5) dialogueEl.removeChild(dialogueEl.firstChild);
+  while(dialogueEl.children.length>=4) dialogueEl.removeChild(dialogueEl.firstChild);
   var line=document.createElement("div");
   line.className="dline "+who+" enter";
   line.textContent=text;
@@ -1049,6 +2202,13 @@ function pick(arr){ return arr[(Math.random()*arr.length)|0]; }
 function replyFor(text, emotion){
   if(LOC.lang.indexOf("zh")!==0){
     var enName = S.name ? S.name+", " : "";
+    if(/weather|raining|snowing|temperature|how cold|how hot/i.test(text)){
+      if(WEATHER.loaded && WEATHER.key===weatherKey()){
+        var enShown=Math.round(WEATHER.temp); if(enShown===0) enShown=0;
+        return placeLabel()+" is "+enShown+" degrees right now. "+weatherCareText();
+      }
+      return "I haven't felt the weather outside yet. Ask me again when the signal settles.";
+    }
     if(emotion==="sad") return enName+"I hear you. No need to feel better right away — I'll warm the light and stay with you a while.";
     if(emotion==="happy") return "I can hear the brightness in your voice. This star will shine a little brighter.";
     if(/good ?night|bye/i.test(text)) return enName+"good night. I'll keep watch over the stars you left here.";
@@ -1061,6 +2221,13 @@ function replyFor(text, emotion){
   }
   var name = S.name ? S.name+"，" : "";
   if(/星座|天上|抬头|哪颗星|什么星/.test(text)) return skyDescription();
+  if(/天气|下雨|下雪|几度|温度|冷不冷|热不热|外面冷|外面热/.test(text)){
+    if(WEATHER.loaded && WEATHER.key===weatherKey()){
+      var shown=Math.round(WEATHER.temp); if(shown===0) shown=0;
+      return placeLabel()+"现在"+shown+"度。"+weatherCareText();
+    }
+    return "我还没摸到外面的天气。等信号再稳一点，我再告诉你。";
+  }
   if(/你是谁|你叫什么/.test(text)) return "我是星语。你说的话，会变成我身上的星。";
   if(/晚安|睡了|拜拜|再见/.test(text)) return name+"晚安。你留下的星，我会替你看着。明天见。";
   if(/谢谢/.test(text)) return "不用谢。能被你说出来，这句话就已经有地方放了。";
@@ -1098,108 +2265,50 @@ function extractName(text){
 function handleUtterance(text){
   S.turn++;
   showCaption(text,"user");
-  addMemoryStar(text,"user");
+  addSentenceStars(text,"user",true);
   var shape = detectShape(text);
   if(shape) setTimeout(function(){ morphToWord(shape); }, 500);
   var emotion = feelEmotion(text);
-  setMode("thinking","星云在想");
+  setMode("thinking");
   hint("");
-  var thinkMs = 900 + Math.random()*700;
-  setTimeout(function(){
-    var reply;
-    if(S.stage==="askName"){
-      var nm = extractName(text);
-      if(nm){
-        S.name = nm; S.stage="chat";
-        morphToWord(nm);
-        reply = LOC.lang.indexOf("zh")===0
-          ? nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+nm+"，今天想和我说什么？"
-          : nm+". I remember your name now — it just lit up in the nebula. "+nm+", what would you like to tell me today?";
-      }else{
-        reply = LOC.lang.indexOf("zh")===0
-          ? "没听清你的名字。再告诉我一次，好吗？就说，我叫什么。"
-          : "I didn't catch your name. Tell me once more — just say, my name is…";
-      }
-    }else{
-      fetch("/api/respond",{method:"POST",headers:{"content-type":"application/json"},
-        body:JSON.stringify({utterance:text,language:LOC.lang,emotion:emotion,
-          visitorName:S.name||"",history:S.history||[]})})
-      .then(function(r){ if(!r.ok) throw new Error("respond "+r.status); return r.json(); })
-      .then(function(d){
-        var reply=String(d.reply||"").trim()||replyFor(text,emotion);
-        S.history=(S.history||[]).concat([{role:"visitor",text:text},{role:"nebula",text:reply}]).slice(-8);
-        if(d.thing) setTimeout(function(){ morphToWord(String(d.thing)); },400);
-        speak(reply, function(){
-          addMemoryStar(reply,"nebula");
-          if(S.entered && !S.demo) startListening();
-        });
-      })
-      .catch(function(){
-        var reply=replyFor(text,emotion);
-        speak(reply, function(){
-          addMemoryStar(reply,"nebula");
-          if(S.entered && !S.demo) startListening();
-        });
-      });
-      return;
-    }
+  function deliver(reply){
     speak(reply, function(){
-      addMemoryStar(reply,"nebula");
-      if(S.entered && !S.demo) startListening();
+      addSentenceStars(reply,"nebula",true);
+      if(S.entered) startListening();
     });
-  }, thinkMs);
-}
-
-/* ---------------- demo ---------------- */
-var demoScript=[
-  {who:"nebula", text:"信号锁定，北京。欢迎来到我的世界。告诉我你的名字，好吗？"},
-  {who:"nebula", text:"在开始之前，告诉我你的名字，好吗？"},
-  {who:"user",   text:"我叫小满。", name:"小满"},
-  {who:"nebula", text:"小满。好，我记住这个名字了——它刚刚在星云里亮了一下。"},
-  {who:"user",   text:"今天有点累，什么都不想做。"},
-  {who:"nebula", text:"听到了。先不用急着好起来，我把光调暖一点，陪你待一会儿。"},
-  {who:"user",   text:"我想看看月亮。"},
-  {who:"nebula", text:"好。你看，粒子正在聚成月亮的样子——说出来的东西，就会成形。"},
-  {who:"user",   text:"那就把这句话，也留在这里吧。"},
-  {who:"nebula", text:"已经留下了。你看，每一句话都是一颗星，越聊，这片星空越完整。"},
-  {who:"nebula", text:"轮到你了。点右下角的话筒，或者回到入口，亲口和我说。"}
-];
-var demoIdx=0, demoTimer=null, demoSpeakingUntil=0;
-function demoStep(){
-  if(!S.demo || !S.entered) return;
-  if(demoIdx>=demoScript.length){
-    setMode("idle","演示结束");
-    hint("点话筒，亲口和星云说话");
+  }
+  if(S.stage==="askName"){
+    var nm = extractName(text);
+    if(nm){
+      S.name = nm; S.stage="chat";
+      morphToWord(nm); presenceBeat();
+      deliver(LOC.lang.indexOf("zh")===0
+        ? nm+"。好，我记住这个名字了——它刚刚在星云里亮了一下。"+nm+"，今天想和我说什么？"
+        : nm+". I remember your name now — it just lit up in the nebula. "+nm+", what would you like to tell me today?");
+    }else{
+      deliver(LOC.lang.indexOf("zh")===0
+        ? "没听清你的名字。再告诉我一次，好吗？就说，我叫什么。"
+        : "I didn't catch your name. Tell me once more — just say, my name is…");
+    }
     return;
   }
-  var line = demoScript[demoIdx++];
-  if(demoIdx===1) line = {who:line.who, text:line.text.replace("北京", LOC.city)};
-  if(line.name){ S.name=line.name; morphToWord(line.name); }
-  var shape = detectShape(line.text);
-  if(shape && line.who==="user") setTimeout(function(){ morphToWord(shape); },600);
-  feelEmotion(line.text);
-  if(line.who==="user"){
-    setMode("listening","在听你说");
-    showCaption(line.text,"user");
-    demoSpeakingUntil = performance.now() + 1400 + line.text.length*130;
-    addMemoryStar(line.text,"user");
-    demoTimer=setTimeout(demoStep, 1900 + line.text.length*130);
-  }else{
-    setMode("thinking","星云在想");
-    demoTimer=setTimeout(function(){
-      speak(line.text, function(){
-        addMemoryStar(line.text,"nebula");
-        demoTimer=setTimeout(demoStep, 700);
-      });
-    }, 650);
+  /* constellation / weather questions are answered from real local data;
+     everything else goes to the LLM backend, rule replies as fallback */
+  if(/星座|天上|抬头|哪颗星|什么星|天气|下雨|下雪|几度|温度|冷不冷|热不热/.test(text)){
+    deliver(replyFor(text, emotion));
+    return;
   }
-}
-function enterDemo(note){
-  S.demo=true; S.entered=true; document.body.classList.add("entered");
-  stopListening(); clearTimeout(demoTimer);
-  if(note) hint(note);
-  demoIdx=0;
-  setTimeout(demoStep, note?900:400);
+  fetch("/api/respond",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({utterance:text,language:LOC.lang,emotion:emotion,
+      visitorName:S.name||"",history:S.history||[]})})
+  .then(function(r){ if(!r.ok) throw new Error("respond "+r.status); return r.json(); })
+  .then(function(d){
+    var reply=String(d.reply||"").trim()||replyFor(text,emotion);
+    S.history=(S.history||[]).concat([{role:"visitor",text:text},{role:"nebula",text:reply}]).slice(-8);
+    if(d.thing) setTimeout(function(){ morphToWord(String(d.thing)); },400);
+    deliver(reply);
+  })
+  .catch(function(){ deliver(replyFor(text,emotion)); });
 }
 
 /* ---------------- entry / controls ---------------- */
@@ -1211,19 +2320,29 @@ function enter(){
   if(!S.viewTouched) aimAtHighestConstellation();
   ripples.push({x:CX,y:CY,t0:performance.now()});
   /* the nebula first spells your city, then lets it dissolve */
-  setTimeout(function(){ if(S.entered) morphToWord(LOC.city); }, 650);
+  setTimeout(function(){ if(S.entered) morphToWord(LOC.district||LOC.city); }, 650);
   initAudio();
+  scheduleShowerReminder();
 }
 document.getElementById("enterMic").addEventListener("click", function(){
-  enter(); S.demo=false;
+  enter();
   var proceed=function(){
     S.stage="askName";
     /* lock the signal first (briefly), so the welcome can name your city */
     requestLocation(function(){
-      if(!S.entered || S.demo) return;
-      speak(welcomeText(), function(){
-        if(S.entered && !S.demo) startListening();
-      });
+      if(!S.entered) return;
+      var sayWelcome=function(){
+        if(!S.entered) return;
+        speak(welcomeText(), function(){
+          if(S.entered) startListening();
+        });
+      };
+      /* give the weather a brief moment to land so the welcome can
+         mention it; if it doesn't, the welcome simply goes without */
+      if(WEATHER.pending && window.Promise){
+        Promise.race([WEATHER.pending,
+          new Promise(function(res){ setTimeout(res,900); })]).then(sayWelcome);
+      }else sayWelcome();
     });
   };
   if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
@@ -1236,57 +2355,72 @@ document.getElementById("enterMic").addEventListener("click", function(){
         }
         proceed();
       })
-      .catch(function(){ enterDemo("没拿到麦克风，我先用演示陪你看。"); });
+      .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
   }else{
-    enterDemo("这个浏览器不支持麦克风，我先用演示陪你看。");
+    hint("这个浏览器不支持麦克风，换个浏览器试试");
   }
-});
-document.getElementById("enterDemo").addEventListener("click", function(){
-  enter(); enterDemo("");
-  requestLocation(function(){});
 });
 document.getElementById("compassBtn").addEventListener("click", function(){
   initAudio(); enableOrientation();
+  maybeAnnounceShower();   /* raising the phone to the sky: name the shower */
+});
+/* weather simulation preview: the wind button opens the picker,
+   choosing one previews it and tucks the picker away again */
+var weatherBtn=document.getElementById("weatherBtn"),
+    weatherSimPanel=document.getElementById("weatherSim");
+function closeWeatherSimPanel(){
+  weatherSimPanel.classList.remove("open");
+  weatherBtn.setAttribute("aria-expanded","false");
+}
+weatherBtn.addEventListener("click", function(){
+  initAudio();
+  var open=weatherSimPanel.classList.toggle("open");
+  weatherBtn.setAttribute("aria-expanded",open?"true":"false");
+});
+weatherSimPanel.addEventListener("click", function(e){
+  var chip=e.target.closest?e.target.closest(".wsChip"):null;
+  if(!chip) return;
+  setWeatherSim(chip.getAttribute("data-sim"));
+  closeWeatherSimPanel();
 });
 document.getElementById("talkBtn").addEventListener("click", function(){
   initAudio();
-  if(S.demo){
-    S.demo=false; clearTimeout(demoTimer);
-    if(synth) synth.cancel(); S.speaking=false;
-    S.stage = S.name ? "chat" : "askName";
+  if(S.listening){
+    stopListening(); setMode("idle"); hint("点话筒，继续说");
+  }else{
+    if(synth) synth.cancel();
+    if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} }
+    S.speaking=false;
     if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !micStream){
       navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
         micStream=stream;
         if(audioCtx&&analyser) audioCtx.createMediaStreamSource(stream).connect(analyser);
         startListening();
-      }).catch(function(){ enterDemo("没拿到麦克风，继续演示。"); });
+      }).catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
     }else startListening();
-  }else if(S.listening){
-    stopListening(); setMode("idle","星云在呼吸"); hint("点话筒，继续说");
-  }else{
-    if(synth) synth.cancel(); S.speaking=false;
-    startListening();
   }
 });
 var soundBtn=document.getElementById("soundBtn");
 soundBtn.addEventListener("click", function(){
   S.sound=!S.sound;
   soundBtn.classList.toggle("off",!S.sound);
-  if(!S.sound && synth) synth.cancel();
-  if(padGain && audioCtx) padGain.gain.linearRampToValueAtTime(S.sound?0.016:0, audioCtx.currentTime+0.8);
+  if(!S.sound){ if(synth) synth.cancel(); if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} } }
+  if(padGain && audioCtx) padGain.gain.linearRampToValueAtTime(S.sound?padLevel():0, audioCtx.currentTime+0.8);
 });
 document.getElementById("leaveBtn").addEventListener("click", function(){
-  S.entered=false; S.demo=false; S.viewTouched=false; document.body.classList.remove("entered");
-  stopListening(); clearTimeout(demoTimer); clearTimeout(replyTimer);
+  S.entered=false; S.viewTouched=false; document.body.classList.remove("entered");
+  closeWeatherSimPanel(); setWeatherSim(null,true);   /* preview never outlives the visit */
+  stopListening(); resetSignalSimulation();
+  hideStarReview();
   captionToken++; clearCaptionTimers(); interimLine=null;
   dialogueEl.innerHTML="";
-  if(synth) synth.cancel(); S.speaking=false;
-  setMode("idle","星云在呼吸"); hint("");
+  if(synth) synth.cancel(); if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} } S.speaking=false;
+  setMode("idle"); hint("");
 });
 
 /* pointer: parallax + drag rotate + zoom */
 var dragging=false,lastPX=0,lastPY=0, ripples=[];
-var downX=0,downY=0,downT=0,downStar=null;
+var downX=0,downY=0,downT=0,downStar=null,downMemory=null,downMoon=false;
 function signalStarAt(x,y){
   var best=null,bestD=38;
   signalStars.forEach(function(gs){
@@ -1297,36 +2431,48 @@ function signalStarAt(x,y){
   return best;
 }
 canvas.addEventListener("pointerdown",function(e){
+  closeWeatherSimPanel();
   dragging=true; S.pDown=true; lastPX=e.clientX; lastPY=e.clientY;
   S.px=e.clientX; S.py=e.clientY;
   downX=e.clientX; downY=e.clientY; downT=performance.now();
-  downStar=S.entered?signalStarAt(e.clientX,e.clientY):null;
+  /* whichever star (or the moon) is nearest the tap takes it */
+  var candSignal=S.entered?signalStarAt(e.clientX,e.clientY):null;
+  var candMemory=memoryStarAt(e.clientX,e.clientY);
+  var dSignal=candSignal?Math.hypot(candSignal.sx-e.clientX,candSignal.sy-e.clientY):1e9;
+  var dMemory=candMemory?Math.hypot(candMemory.sx-e.clientX,candMemory.sy-e.clientY):1e9;
+  var dMoon=Math.hypot(MOON.x-e.clientX,MOON.y-e.clientY);
+  downStar=null; downMemory=null; downMoon=false;
+  if(dMoon<MOON.r+16 && dMoon<=dSignal && dMoon<=dMemory) downMoon=true;
+  else if(candMemory && dMemory<=dSignal) downMemory=candMemory;
+  else downStar=candSignal;
+  if(!downMemory) hideStarReview();
   ripples.push({x:e.clientX,y:e.clientY,t0:performance.now()});
   if(ripples.length>5) ripples.shift();
 });
 window.addEventListener("pointerup",function(e){
   dragging=false; S.pDown=false;
-  /* a tap (not a drag) on a same-city star knocks on it */
-  if(downStar && S.entered && performance.now()-downT<500 &&
+  /* a tap (not a drag): knock a neighbour, revisit a sentence, ask the moon */
+  if(performance.now()-downT<500 &&
      Math.hypot(e.clientX-downX,e.clientY-downY)<10){
-    tapSignalStar(downStar);
+    if(downMemory) showStarReview(downMemory);
+    else if(downMoon)
+      knockToast("今晚是"+MOON.name+" · 月龄 "+MOON.age.toFixed(1)+
+        " 天 · 照亮 "+Math.round(MOON.illum*100)+"%");
+    else if(downStar && S.entered) tapSignalStar(downStar);
   }
-  downStar=null;
+  downStar=null; downMemory=null; downMoon=false;
 });
 window.addEventListener("pointermove",function(e){
   S.parXT=(e.clientX/W-0.5)*2; S.parYT=(e.clientY/H-0.5)*2;
   S.px=e.clientX; S.py=e.clientY;
-  if(!dragging) canvas.style.cursor=(S.entered&&signalStarAt(e.clientX,e.clientY))?"pointer":"";
-  if(dragging){
-    S.rotY += (e.clientX-lastPX)*0.0022;
-    S.rotX = Math.max(0.15, Math.min(1.35, S.rotX + (e.clientY-lastPY)*0.0018));
-    if(!S.orientOn){
-      S.viewTouched=true;
-      S.viewAzT=norm360(S.viewAzT-(e.clientX-lastPX)*0.16);
-      S.viewAltT=Math.max(-12,Math.min(88,S.viewAltT+(e.clientY-lastPY)*0.13));
-    }
-    lastPX=e.clientX; lastPY=e.clientY;
-  }
+  if(!dragging) canvas.style.cursor=
+    ((S.entered&&signalStarAt(e.clientX,e.clientY))||
+     memoryStarAt(e.clientX,e.clientY)||
+     Math.hypot(MOON.x-e.clientX,MOON.y-e.clientY)<MOON.r+16)?"pointer":"";
+  /* dragging only parts the nebula particles (and the tap ripple);
+     it never turns the sky — constellations follow the phone's
+     orientation alone, so a finger cannot move them */
+  if(dragging){ lastPX=e.clientX; lastPY=e.clientY; }
 });
 window.addEventListener("wheel",function(e){
   S.zoom=Math.max(0.72,Math.min(1.5,S.zoom - e.deltaY*0.0006));
@@ -1338,30 +2484,44 @@ function simulatedLevel(now){
   /* speech-like envelope for demo / TTS */
   var t=now/1000;
   var env = Math.max(0, Math.sin(t*2.1)*0.5+0.5) * Math.max(0,Math.sin(t*7.3+1.7));
-  return 0.12 + env*0.75;
+  return (0.12 + env*0.75)*(1-0.35*NIGHT.factor);
 }
 function frame(now){
   requestAnimationFrame(frame);
   var dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
   var t=(now-startT)/1000;
+  /* the night deepens (or lifts) over seconds, never with a cut */
+  NIGHT.factor+=(NIGHT.target-NIGHT.factor)*(1-Math.exp(-dt*0.35));
+  var nf=NIGHT.factor;
 
   /* audio levels */
   var live = readMic() && (S.listening || S.level>0.04);
-  if(S.demo && now<demoSpeakingUntil){
-    S.level=simulatedLevel(now); S.bass=S.level*0.8; S.mid=S.level*0.6; S.high=S.level*0.4;
-    S.centroid=0.45+Math.sin(now/900)*0.15;
-  }else if(S.speaking){
+  if(S.speaking){
     S.level=simulatedLevel(now)*0.85; S.bass=S.level*0.7; S.mid=S.level*0.65; S.high=S.level*0.45;
   }else if(!live){
     S.level*=0.92; S.bass*=0.94; S.mid*=0.94; S.high*=0.94;
   }
-  S.levelSm += (S.level-S.levelSm)*0.12;
+  S.levelSm += (S.level-S.levelSm)*(S.level>S.levelSm?0.38:0.18);
 
   /* emotion easing */
   S.warmth += (S.warmthT-S.warmth)*0.008;
   S.speed  += (S.speedT -S.speed )*0.01;
   S.density+= (S.densityT-S.density)*0.01;
   if(Math.abs(S.warmth-spriteWarmth)>0.03) buildSprites(S.warmth);
+  /* the weather settles in over a few seconds, like real sky changing */
+  var weatherEase=1-Math.exp(-dt*0.45);
+  WEATHER.rain+=(WEATHER.rainT-WEATHER.rain)*weatherEase;
+  WEATHER.snow+=(WEATHER.snowT-WEATHER.snow)*weatherEase;
+  WEATHER.fog +=(WEATHER.fogT -WEATHER.fog )*weatherEase;
+  WEATHER.clear+=(WEATHER.clearT-WEATHER.clear)*weatherEase;
+  WEATHER.wind+=(WEATHER.windT-WEATHER.wind)*(1-Math.exp(-dt*0.7));
+  /* gusts: the wind surges and eases instead of blowing flat */
+  windGust=Math.max(0,WEATHER.wind*(reduced?0.35:1)*
+    (0.78+0.22*Math.sin(t*0.85)+0.14*Math.sin(t*2.27+1.7)));
+  WEATHER.aurora+=(WEATHER.auroraT-WEATHER.aurora)*weatherEase;
+  WEATHER.meteor+=(WEATHER.meteorT-WEATHER.meteor)*weatherEase;
+  WEATHER.storm +=(WEATHER.stormT -WEATHER.storm )*(1-Math.exp(-dt*0.8));
+  updateStormAudio(now);
 
   /* morph easing */
   if(S.morphT===1 && now>S.morphHoldUntil) S.morphT=0;
@@ -1371,17 +2531,13 @@ function frame(now){
   S.parX += (S.parXT-S.parX)*0.04; S.parY += (S.parYT-S.parY)*0.04;
   /* the sky view: phone orientation when we have it, a slow sweep in demo,
      drag otherwise. The nebula turns with where you are looking. */
-  if(S.demo && !S.orientOn && !reduced){
-    S.viewAzT=norm360(S.viewAzT+dt*2.4);
-    S.viewAltT=40+Math.sin(t*0.09)*13;
-  }
   S.viewAz=norm360(S.viewAz+norm180(S.viewAzT-S.viewAz)*0.07);
   S.viewAlt+=(S.viewAltT-S.viewAlt)*0.07;
   if(S.orientOn){
     var targetRotY=-S.viewAz*Math.PI/180;
     S.rotY+=norm180((targetRotY-S.rotY)*180/Math.PI)*Math.PI/180*0.06;
     S.rotX+=(Math.max(0.15,Math.min(1.35,0.82-(S.viewAlt-34)*0.006))-S.rotX)*0.06;
-  }else if(!dragging && !reduced) S.rotY += dt*0.022*S.speed;
+  }else if(!dragging && !reduced) S.rotY += dt*0.022*S.speed*(1-0.45*nf);
 
   /* Facing a constellation: it is pushed to the front — enlarged, pulled
      to the centre — while the nebula recedes behind it, smaller and dimmer.
@@ -1395,7 +2551,7 @@ function frame(now){
     var cand=activeConst||nearestConst;
     var dCand=cand?angDist(cand.cAz,cand.cAlt,S.viewAz,S.viewAlt):999;
     var fTarget=0;
-    if((S.orientOn||S.viewTouched) && cand && cand.cAlt>-2){
+    if(S.orientOn && cand && cand.cAlt>-2){
       var ff=Math.max(0,Math.min(1,(34-dCand)/(34-16))); /* full inside 16°, gone by 34° */
       fTarget=ff*ff*(3-2*ff);
     }
@@ -1421,21 +2577,25 @@ function frame(now){
     S.skyFocus=0; S.focusDx=0; S.focusDy=0;
   }
   focusE=S.skyFocus*S.skyFocus*(3-2*S.skyFocus);
-  var nebRecede=1-0.42*focusE;   /* nebula shrinks to ~58% behind the constellation */
-  var nebDim=1-0.62*focusE;      /* …and dims to ~38% */
+  var nebRecede=1-0.26*focusE;   /* nebula eases back a little, never leaves */
+  var nebDim=(1-0.40*focusE)*(1-0.22*nf);   /* …dims a little, deeper at night */
 
-  var breath = 1 + Math.sin(t*(Math.PI*2/5.2))*0.028;
+  var breath = 1 + Math.sin(t*(Math.PI*2/(5.2+2.4*nf)))*0.028*(1-0.35*nf);
   var modeScale = S.mode==="thinking" ? 0.84 : 1;
   S.entryScale += ((S.entered?1:0.84)-S.entryScale)*0.02;
-  var scale = R*S.zoom*breath*modeScale*(1+S.levelSm*0.16)*S.density*S.entryScale*nebRecede;
+  var scale = R*S.zoom*breath*modeScale*(1+S.levelSm*0.30*(1-0.25*nf))*S.density*S.entryScale*nebRecede;
   var cx = CX + S.parX*-16, cy = CY + S.parY*-11;
   var cosY=Math.cos(S.rotY), sinY=Math.sin(S.rotY);
   var cosX=Math.cos(S.rotX), sinX=Math.sin(S.rotX);
   var swirl = S.mid*0.35 + (S.mode==="thinking"?0.22:0);
+  /* the nebula breathes in light as well as size: a slow swell and
+     settle of brightness on the same ~5s cycle as the scale breath */
+  var breathLight = reduced ? 1
+    : (0.88-0.08*nf)+(0.32-0.15*nf)*(0.5+0.5*Math.sin(t*(Math.PI*2/(5.2+2.4*nf))-0.7));
 
   /* trails */
   ctx.globalCompositeOperation="source-over";
-  ctx.fillStyle="rgba(3,4,12,0.42)";
+  ctx.fillStyle="rgba(3,4,12,0.60)";
   ctx.fillRect(0,0,W,H);
 
   /* nebula glow */
@@ -1449,36 +2609,48 @@ function frame(now){
     var gx=cx+Math.cos(t*0.07+gi*2.1)*R*0.34*nebRecede, gy=cy+Math.sin(t*0.06+gi*1.7)*R*0.22*nebRecede;
     var gr=R*(1.15+gi*0.28)*(1+S.levelSm*0.1)*(1-0.32*focusE);
     var grad=ctx.createRadialGradient(gx,gy,0,gx,gy,gr);
-    grad.addColorStop(0,glowCols[gi]+((0.055+S.levelSm*0.04)*nebDim)+")");
+    grad.addColorStop(0,glowCols[gi]+(((0.027+S.levelSm*0.02)*breathLight
+      *(1-0.45*WEATHER.fog)+0.008*WEATHER.clear)*nebDim)+")");
     grad.addColorStop(1,glowCols[gi]+"0)");
     ctx.fillStyle=grad;
     ctx.beginPath(); ctx.arc(gx,gy,gr,0,Math.PI*2); ctx.fill();
   }
 
-  /* background stars */
+  /* background stars — brighter and a touch larger on a clear night,
+     veiled when cloud, fog or rain moves in */
+  var starWeather=(1+0.9*WEATHER.clear)*(1-0.55*WEATHER.fog)*(1-0.3*WEATHER.rain)*(1+0.25*nf);
   for(var si=0;si<bgStars.length;si++){
     var st=bgStars[si];
-    var tw=0.35+0.65*Math.abs(Math.sin(t*st.tw+st.ph));
-    ctx.globalAlpha=tw*0.5*(1-0.35*focusE);
+    /* restrained twinkle: small amplitude, slow, dim — the nebula stays
+       the protagonist and the stars never fight the interface */
+    var tw=reduced?0.9:(0.82+0.18*Math.sin(t*st.tw+st.ph));
+    ctx.globalAlpha=Math.min(1,tw*0.34*(1-0.35*focusE)*starWeather);
     ctx.fillStyle="#dfe6ff";
     ctx.beginPath();
-    ctx.arc(st.x*W+S.parX*-22*st.depth, st.y*H+S.parY*-14*st.depth, st.r, 0, Math.PI*2);
+    /* slow drift across the sky, wrapping at the edges; star points
+       also shiver a little in the wind, each on its own phase */
+    var driftT=reduced?0:t;
+    var bx=st.x+st.vx*driftT, by=st.y+st.vy*driftT;
+    bx-=Math.floor(bx); by-=Math.floor(by);
+    ctx.arc(bx*W+S.parX*-22*st.depth+Math.sin(t*7.1+st.ph*5)*windGust*2.6*st.depth,
+      by*H+S.parY*-14*st.depth+Math.cos(t*8.3+st.ph*4)*windGust*1.7*st.depth,
+      st.r*(1+0.35*WEATHER.clear)*(0.94+0.06*Math.sin(t*st.tw+st.ph)), 0, Math.PI*2);
     ctx.fill();
   }
   ctx.globalAlpha=1;
 
-  /* core */
+  /* core, breathing brighter and dimmer with the nebula */
   var coreR=R*0.105*(1+S.levelSm*0.35)*breath*S.entryScale*nebRecede;
-  var core=ctx.createRadialGradient(cx,cy,0,cx,cy,coreR*3.2);
-  core.addColorStop(0,"rgba(255,252,245,"+(0.82*nebDim)+")");
-  core.addColorStop(0.18,"rgba(255,"+((215+S.warmth*25)|0)+",200,"+(0.34*nebDim)+")");
-  core.addColorStop(0.55,"rgba(190,170,255,"+(0.09*nebDim)+")");
+  var core=ctx.createRadialGradient(cx,cy,0,cx,cy,coreR*2.2);
+  core.addColorStop(0,"rgba(255,252,245,"+(0.78*nebDim*breathLight)+")");
+  core.addColorStop(0.22,"rgba(255,"+((215+S.warmth*25)|0)+",200,"+(0.22*nebDim*breathLight)+")");
+  core.addColorStop(0.55,"rgba(190,170,255,"+(0.05*nebDim)+")");
   core.addColorStop(1,"rgba(160,160,255,0)");
   ctx.fillStyle=core;
-  ctx.beginPath(); ctx.arc(cx,cy,coreR*3.2,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,coreR*2.2,0,Math.PI*2); ctx.fill();
 
   /* orbit rings */
-  ctx.strokeStyle="rgba(200,205,255,"+((0.032+S.levelSm*0.04)*nebDim)+")";
+  ctx.strokeStyle="rgba(200,205,255,"+((0.018+S.levelSm*0.03)*nebDim)+")";
   ctx.lineWidth=1;
   [1.02,1.22].forEach(function(rr,ri){
     ctx.beginPath();
@@ -1496,9 +2668,9 @@ function frame(now){
   var bandBoost=[S.bass,S.mid,S.high];
   for(var i=0;i<parts.length;i++){
     var p=parts[i];
-    p.a += dt*p.sp*S.speed*(1+swirl);
+    p.a += dt*p.sp*S.speed*(1-0.45*nf)*(1+swirl*(1-0.4*nf));
     var boost=bandBoost[p.band];
-    var rr=p.rr*(1+boost*0.16+S.levelSm*0.05);
+    var rr=p.rr*(1+boost*0.28+S.levelSm*0.14);
     var x,y,z;
     if(p.disc){
       x=Math.cos(p.a)*rr; z=Math.sin(p.a)*rr;
@@ -1517,9 +2689,19 @@ function frame(now){
       sx2=lerp(sx2,tx,morph); sy2=lerp(sy2,ty,morph);
     }
     /* smoke-like flow: slow curl drift over the whole field */
-    var smoke=(1-morph)*7;
+    var smoke=(1-morph)*3.2;
     sx2 += Math.sin(sy2*0.008 + t*0.35 + p.ph)*smoke;
     sy2 += Math.cos(sx2*0.007 - t*0.28 + p.ph)*smoke*0.7;
+    /* strong wind blows the nebula sideways: the whole field leans
+       downwind, the top streaming further than the bottom (shear),
+       outer particles trailing more, everything shivering a little.
+       A spelled-out word is mostly spared so it stays readable. */
+    if(windGust>0.004){
+      var windAmt=windGust*(1-morph*0.78);
+      sx2 += windAmt*(30-(sy2-cy)*0.17+p.rr*34
+        +Math.sin(t*3.1+p.ph*3)*5);
+      sy2 += windAmt*(-7-p.rr*9+Math.cos(t*4.3+p.ph*2.4)*2.6);
+    }
     /* the hand parts the stars; a tap sends a light wave through them */
     var pdx=sx2-S.px, pdy=sy2-S.py, pd2=pdx*pdx+pdy*pdy;
     var partR=S.pDown?150:95;
@@ -1538,9 +2720,14 @@ function frame(now){
     if(sx2<-30||sx2>W+30||sy2<-30||sy2>H+30) continue;
     var depth=0.45+0.55*Math.max(0,Math.min(1,(1-rz3)/2));
     var sparkle = p.band===2 ? (0.7+S.high*1.6) : 1;
-    var size=p.sz*persp*(1.18+boost*1.7)*sparkle*(morph>0.5?0.75:1)*(1-0.22*focusE);
-    ctx.globalAlpha=Math.min(0.85,(0.08+depth*0.5)*(0.75+boost*0.7))*nebDim;
-    ctx.drawImage(sprites[p.bucket], sx2-size, sy2-size, size*2, size*2);
+    var size=p.sz*persp*(0.92+boost*1.15)*sparkle*(morph>0.5?0.75:1)*(1-0.22*focusE)
+      *(1+0.18*WEATHER.clear);
+    ctx.globalAlpha=Math.min(0.96,(0.14+depth*depth*0.68)*(0.82+boost*0.85)
+      *(1+0.3*WEATHER.clear)*breathLight)*nebDim*(1-0.34*WEATHER.fog);
+    /* colour flows through the nebula with the voice */
+    var flowBucket=p.bucket+Math.round(S.levelSm*5+Math.sin(t*0.6-p.rr*4.2+p.ph)*1.6);
+    flowBucket=Math.max(0,Math.min(31,flowBucket));
+    ctx.drawImage(sprites[flowBucket], sx2-size, sy2-size, size*2, size*2);
   }
   ctx.globalAlpha=1;
 
@@ -1550,16 +2737,19 @@ function frame(now){
      the constellation you face lands in the centre, in front of the receded
      nebula; the rest of the sky drifts outward and fades back. */
   if(S.entered){
-    var ppd=Math.min(W,H)*0.9/60*S.zoom*(1+0.95*focusE);
+    var ppd=Math.min(W,H)*0.9/60*S.zoom*0.82*(1+0.55*focusE);
     var cosViewAlt=Math.cos(S.viewAlt*Math.PI/180);
     skyCache.forEach(function(c){
       if(c.cAlt<-8) return;
       var emph=constEmph[c.name]||0;
       var e=emph*(0.25+0.75*focusE);            /* how far to the front this one is */
       var fadeBack=1-0.78*focusE*(1-e);         /* unfocused sky gives way */
-      var xy=c.pts.map(function(p){
-        return [CX+(norm180(p.az-S.viewAz)*cosViewAlt-S.focusDx*focusE)*ppd+S.parX*-8,
-                CY+(-(p.alt-S.viewAlt)-S.focusDy*focusE)*ppd+S.parY*-6, p.alt];
+      var xy=c.pts.map(function(p,pi){
+        /* constellation stars shiver in the wind too, lines and all */
+        return [CX+(norm180(p.az-S.viewAz)*cosViewAlt-S.focusDx*focusE)*ppd
+                  +Math.sin(t*6.3+pi*2.7+c.cAz)*windGust*2.1,
+                CY+(-(p.alt-S.viewAlt)-S.focusDy*focusE)*ppd
+                  +Math.cos(t*7.4+pi*3.1+c.cAz)*windGust*1.5, p.alt];
       });
       var horizonFade=Math.max(0,Math.min(1,(c.cAlt+6)/14));
       /* a soft warm halo behind the constellation in front, breathing slowly */
@@ -1567,9 +2757,9 @@ function frame(now){
         var hx=0,hy=0;
         xy.forEach(function(p){ hx+=p[0]; hy+=p[1]; });
         hx/=xy.length; hy/=xy.length;
-        var haloR=Math.min(W,H)*0.44*(0.72+0.28*focusE);
+        var haloR=Math.min(W,H)*0.37*(0.72+0.28*focusE);
         var halo=ctx.createRadialGradient(hx,hy,0,hx,hy,haloR);
-        var haloA=0.11*e*horizonFade*(reduced?1:(0.82+0.18*Math.sin(t*0.55)));
+        var haloA=0.06*e*horizonFade*(reduced?1:(0.82+0.18*Math.sin(t*0.55)));
         halo.addColorStop(0,"rgba(255,214,170,"+haloA+")");
         halo.addColorStop(0.55,"rgba(255,190,190,"+(haloA*0.38)+")");
         halo.addColorStop(1,"rgba(255,190,190,0)");
@@ -1577,9 +2767,22 @@ function frame(now){
         ctx.beginPath(); ctx.arc(hx,hy,haloR,0,Math.PI*2); ctx.fill();
       }
       var lineBreath=reduced?1:(0.86+0.14*Math.sin(t*0.5+c.cAz));
-      ctx.strokeStyle="rgba("+((190+65*e)|0)+","+((205+17*e)|0)+","+((255-75*e)|0)+","+
-        ((0.16+0.42*e)*horizonFade*fadeBack*lineBreath)+")";
-      ctx.lineWidth=1+0.6*e;
+      /* bright-star lines: a soft glow pass under a clear core line,
+         so the figure reads against the nebula */
+      var lineCol=((205+50*e)|0)+","+((218+14*e)|0)+","+((255-65*e)|0);
+      ctx.lineCap="round";
+      ctx.strokeStyle="rgba("+lineCol+","+
+        ((0.03+0.10*e)*horizonFade*fadeBack*lineBreath*(1-0.4*WEATHER.fog))+")";
+      ctx.lineWidth=2.2+2.2*e;
+      ctx.beginPath();
+      c.lines.forEach(function(ln){
+        var a=xy[ln[0]], b=xy[ln[1]];
+        ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]);
+      });
+      ctx.stroke();
+      ctx.strokeStyle="rgba("+lineCol+","+
+        ((0.13+0.30*e)*horizonFade*fadeBack*lineBreath*(1-0.35*WEATHER.fog)*(1+0.25*WEATHER.clear))+")";
+      ctx.lineWidth=0.8+0.7*e;
       ctx.beginPath();
       c.lines.forEach(function(ln){
         var a=xy[ln[0]], b=xy[ln[1]];
@@ -1592,12 +2795,13 @@ function frame(now){
            each on its own phase, size and light swelling together */
         var ph=t*1.05+i*2.399+c.cAz*0.1;
         var tw3=reduced?1:(0.82+0.18*Math.sin(ph)+0.06*Math.sin(ph*0.37+i*1.3));
-        var cSize=(5+8.5*e)*tw3;
-        ctx.globalAlpha=(0.5+0.5*e)*horizonFade*fadeBack*(0.72+0.28*tw3);
+        var cSize=(4+6*e)*tw3*(1+0.3*WEATHER.clear);
+        ctx.globalAlpha=Math.min(1,(0.22+0.48*e)*horizonFade*fadeBack*(0.72+0.28*tw3)*
+          (1+0.45*WEATHER.clear)*(1-0.4*WEATHER.fog));
         ctx.drawImage(sprites[Math.round(12+14*e)],p[0]-cSize,p[1]-cSize,cSize*2,cSize*2);
         /* a four-point flare that breathes with the star, front ones only */
-        if(e>0.05 && !reduced){
-          var fl=(11+17*e)*tw3, fa=0.34*e*horizonFade*(0.55+0.45*Math.sin(ph));
+        if(!reduced){
+          var fl=(6+13*e)*tw3, fa=(0.04+0.16*e)*horizonFade*fadeBack*(0.55+0.45*Math.sin(ph));
           var hg=ctx.createLinearGradient(p[0]-fl,p[1],p[0]+fl,p[1]);
           hg.addColorStop(0,"rgba(255,240,220,0)");
           hg.addColorStop(0.5,"rgba(255,240,220,"+fa+")");
@@ -1611,12 +2815,13 @@ function frame(now){
           ctx.strokeStyle=vg;
           ctx.beginPath(); ctx.moveTo(p[0],p[1]-fl); ctx.lineTo(p[0],p[1]+fl); ctx.stroke();
         }
-        ctx.globalAlpha=horizonFade*fadeBack;
+        ctx.globalAlpha=horizonFade*fadeBack*(0.45+0.55*e);
         ctx.fillStyle="#fff8ec";
-        ctx.beginPath(); ctx.arc(p[0],p[1],(1.4+1.7*e)*(0.82+0.3*(tw3-0.58)),0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p[0],p[1],(1.1+1.3*e)*(0.82+0.3*(tw3-0.58)),0,Math.PI*2); ctx.fill();
       });
       ctx.globalAlpha=1;
     });
+    drawRadiantMarker(t,ppd,cosViewAlt,focusE);
     /* the name, quietly, plus where to turn when nothing is in front of you */
     if(now-(frame._skyLabelAt||0)>450){
       frame._skyLabelAt=now;
@@ -1628,7 +2833,8 @@ function frame(now){
         subEl.textContent=activeConst.sub+" · "+dirName(activeConst.cAz)+"方 · 高度约 "+Math.round(activeConst.cAlt)+"° · 方位近似";
       }else if(nearestConst){
         var dAzN=norm180(nearestConst.cAz-S.viewAz), dAltN=nearestConst.cAlt-S.viewAlt;
-        var turn=Math.abs(dAzN)>14 ? (dAzN>0?"向右转":"向左转")
+        var turn=!S.orientOn ? "点罗盘，抬起手机对准它"
+               : Math.abs(dAzN)>14 ? (dAzN>0?"向右转":"向左转")
                : (dAltN>10?"再抬高一点":(dAltN<-10?"放低一点":"就在附近"));
         nameEl.textContent=nearestConst.name+"在"+dirName(nearestConst.cAz)+"方";
         nameEl.classList.add("dim");
@@ -1638,15 +2844,23 @@ function frame(now){
         nameEl.classList.add("dim");
         subEl.textContent="换个时辰，再抬头看";
       }
-      document.getElementById("headingLine").textContent=
-        "朝向 "+dirName(S.viewAz)+" "+Math.round(norm360(S.viewAz))+"° · 抬头 "+Math.round(S.viewAlt)+"°"+
-        (S.orientOn?"":" · 拖动或点罗盘");
+      document.getElementById("headingLine").textContent= W<640
+        ? "朝向 "+dirName(S.viewAz)+" "+Math.round(norm360(S.viewAz))+"°"
+        : "朝向 "+dirName(S.viewAz)+" "+Math.round(norm360(S.viewAz))+"° · 抬头 "+Math.round(S.viewAlt)+"°"+
+          (S.orientOn?"":" · 点罗盘");
     }
   }
 
-  /* same-city stars (simulated): each appears only when its visitor
-     "enters", fading in with a soft burst; a knock flashes it warm with
-     an expanding light wave. None are here before anyone arrives. */
+  /* the real weather over your city, living in the nebula: fog veils,
+     rain threads, snow — drawn in front of the nebula and the
+     constellations, behind the neighbour stars and their names */
+  drawWeather(now,dt,t,cx,cy);
+  drawMeteors(now,dt);
+
+  /* neighbour stars (simulated): each appears only when its visitor
+     "enters", fading in with a soft burst and their name beside it.
+     Whoever knocks on you, their star stays lit warm until you tap it
+     back; after you knock, a shrinking ring shows the cooldown. */
   for(var gi2=0;gi2<signalStars.length;gi2++){
     var gs=signalStars[gi2];
     var gx2=CX+gs.nx*Math.min(W,H)*0.54*(1-0.18*focusE)+S.parX*10*gs.nx;
@@ -1655,25 +2869,61 @@ function frame(now){
     if(!gs.arrived){
       if(S.entered && signalStarted && now>=gs.arriveAt){
         gs.arrived=true; gs.flashT0=now; gs.flashKind="arrive";
-        signalLabelUpdate();
-        if(!signalToastShown){
-          signalToastShown=true;
-          knockToast(presenceOk?"一颗同城星进来了，点它敲一敲":"一颗同城星进来了 · 模拟演示，点它敲一敲");
-        }
+        onPeerArrived(gs);
       }else continue;
     }
     var arriveAge=(now-(gs.arriveAt||now))/1000;
     var arriveEase=Math.max(0,Math.min(1,arriveAge/1.6));
     arriveEase=arriveEase*arriveEase*(3-2*arriveEase);
     var flashAge=(now-gs.flashT0)/1000;
-    var flash=flashAge<2.2?Math.exp(-flashAge*2.1):0;
-    var warmFlash=(gs.flashKind==="knock"||gs.flashKind==="reply");
+    var flash=flashAge<2.8?Math.exp(-flashAge*(gs.flashKind==="arrive"?1.35:2.1)):0;
+    var knocking=now<gs.knockUntil;
+    if(knocking) flash=Math.max(flash,0.6+0.3*Math.sin(t*4.2+gs.ph));
+    var warmFlash=knocking||gs.flashKind==="knock"||gs.flashKind==="reply"||gs.flashKind==="arrive";
     var gtw=0.45+0.55*Math.abs(Math.sin(t*gs.tw+gs.ph));
     var gDim=(1-0.55*focusE)*arriveEase;
     ctx.globalAlpha=(0.16+gtw*0.3+flash*0.35)*gDim;
     ctx.strokeStyle=warmFlash&&flash>0.05?"rgba(255,207,158,0.7)":"rgba(159,216,255,0.5)";
     ctx.lineWidth=1;
     ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(gx2,gy2); ctx.stroke();
+    /* a new visitor is a new star being born: first a white-gold
+       flare blooms where they arrive, sparkles thrown outward, then
+       it settles into their neighbour star */
+    var born=(gs.flashKind==="arrive" && flashAge<2.8)
+      ? Math.sin(Math.min(1,flashAge/2.8)*Math.PI) : 0;
+    if(born>0.01 && !reduced){
+      var bloom=26+58*Math.min(1,flashAge/0.9);
+      ctx.globalAlpha=0.85*born*gDim;
+      ctx.drawImage(sprites[27],gx2-bloom,gy2-bloom,bloom*2,bloom*2);
+      /* four-point birth flare */
+      var fl2=(34+46*Math.min(1,flashAge/0.7))*born;
+      var fg=ctx.createLinearGradient(gx2-fl2,gy2,gx2+fl2,gy2);
+      fg.addColorStop(0,"rgba(255,240,215,0)");
+      fg.addColorStop(0.5,"rgba(255,244,224,"+(0.75*born)+")");
+      fg.addColorStop(1,"rgba(255,240,215,0)");
+      ctx.strokeStyle=fg; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.moveTo(gx2-fl2,gy2); ctx.lineTo(gx2+fl2,gy2); ctx.stroke();
+      var fg2=ctx.createLinearGradient(gx2,gy2-fl2,gx2,gy2+fl2);
+      fg2.addColorStop(0,"rgba(255,240,215,0)");
+      fg2.addColorStop(0.5,"rgba(255,244,224,"+(0.6*born)+")");
+      fg2.addColorStop(1,"rgba(255,240,215,0)");
+      ctx.strokeStyle=fg2;
+      ctx.beginPath(); ctx.moveTo(gx2,gy2-fl2); ctx.lineTo(gx2,gy2+fl2); ctx.stroke();
+      /* sparkles radiating as the star ignites */
+      for(var spk=0;spk<14;spk++){
+        var sang=spk*2.39996+gs.ph;
+        var sdist=(8+flashAge*46)*(0.55+((spk*37)%10)/14);
+        var sx3=gx2+Math.cos(sang)*sdist, sy3=gy2+Math.sin(sang)*sdist*0.82;
+        ctx.globalAlpha=0.8*born*(1-flashAge/2.8)*gDim;
+        ctx.fillStyle="#fff6e2";
+        ctx.beginPath();
+        ctx.arc(sx3,sy3,Math.max(0.5,1.7-flashAge*0.45),0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha=born*gDim;
+      ctx.fillStyle="#fffdf4";
+      ctx.beginPath(); ctx.arc(gx2,gy2,2.6+2.2*born,0,Math.PI*2); ctx.fill();
+    }
     /* expanding light wave from an arrival or a knock */
     if(flashAge<1.5){
       ctx.globalAlpha=(1-flashAge/1.5)*0.55*gDim;
@@ -1689,17 +2939,43 @@ function frame(now){
     ctx.globalAlpha=gDim;
     ctx.fillStyle=warmFlash&&flash>0.05?"#fff3e0":"#eaf6ff";
     ctx.beginPath(); ctx.arc(gx2,gy2,1.3+flash*1.6,0,Math.PI*2); ctx.fill();
-    /* who this star is: name after a knock, city when from farther away */
-    var lbl="";
-    if(gs.labelUntil&&now<gs.labelUntil) lbl=gs.labelText||"";
-    else if(gs.peerId&&(gs.peerScope==="country"||gs.peerScope==="global")) lbl=gs.peerCity||"";
-    else if(gs.peerId&&gs.peerName) lbl=gs.peerName;
-    if(lbl){
-      ctx.globalAlpha=0.85*gDim;
-      ctx.fillStyle="rgba(255,240,220,0.92)";
-      ctx.font="11px sans-serif"; ctx.textAlign="center";
-      ctx.fillText(lbl,gx2,gy2-gSize-8);
+    /* cooldown ring: the arc drains while this star can't be knocked again */
+    if(now<gs.cooldownUntil){
+      var cdLeft=(gs.cooldownUntil-now)/KNOCK_COOLDOWN_MS;
+      ctx.globalAlpha=0.55*gDim;
+      ctx.strokeStyle="rgba(255,207,158,0.85)";
+      ctx.lineWidth=1.4;
+      ctx.beginPath();
+      ctx.arc(gx2,gy2,13,-Math.PI/2,-Math.PI/2+cdLeft*Math.PI*2);
+      ctx.stroke();
     }
+    /* the name beside the star, offset outward from the nebula centre
+       so neither the star nor its thread crosses the text. Drawn
+       source-over, not "lighter": under additive blending a dark
+       outline adds nothing and particles wash the glyphs out. */
+    var pLabel=peerLabel(gs);
+    ctx.font=(knocking?"500 14px":"500 13.5px")+" 'Noto Sans SC',sans-serif";
+    try{ ctx.letterSpacing="1px"; }catch(e){}
+    var labelHalf=ctx.measureText(pLabel).width/2+14;
+    var outDx=gx2-cx, outDy=gy2-cy, outLen=Math.hypot(outDx,outDy)||1;
+    var labelX=gx2+outDx/outLen*30, labelY=gy2+outDy/outLen*30;
+    labelX=Math.max(labelHalf,Math.min(W-labelHalf,labelX));
+    labelY=Math.max(64,Math.min(H-96,labelY));
+    ctx.globalCompositeOperation="source-over";
+    ctx.globalAlpha=(knocking?1:0.94)*gDim;
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.lineJoin="round"; ctx.lineWidth=4;
+    ctx.strokeStyle="rgba(2,3,12,0.84)";
+    ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=7;
+    ctx.strokeText(pLabel,labelX,labelY);
+    ctx.shadowColor=knocking?"rgba(255,207,158,0.55)":"rgba(170,205,255,0.42)";
+    ctx.shadowBlur=10;
+    ctx.fillStyle=knocking?"#fff1da":"#f2f6ff";
+    ctx.fillText(pLabel,labelX,labelY);
+    ctx.shadowBlur=0;
+    try{ ctx.letterSpacing="0px"; }catch(e){}
+    ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+    ctx.globalCompositeOperation="lighter";
   }
   ctx.globalAlpha=1;
 
@@ -1718,10 +2994,21 @@ function frame(now){
   ctx.globalAlpha=mDim;
   ctx.fillStyle="#fff8ec";
   ctx.beginPath(); ctx.arc(mX,mY,2,0,Math.PI*2); ctx.fill();
+  ctx.globalCompositeOperation="source-over";
+  ctx.globalAlpha=mDim;
+  ctx.font="400 11.5px 'Noto Sans SC',sans-serif";
+  try{ ctx.letterSpacing="1px"; }catch(e){}
+  ctx.lineJoin="round"; ctx.lineWidth=3.5;
+  ctx.strokeStyle="rgba(2,3,12,0.8)";
+  ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=6;
+  ctx.strokeText(placeLabel(), mX+15, mY+4);
+  ctx.shadowColor="rgba(170,205,255,0.4)"; ctx.shadowBlur=8;
+  ctx.fillStyle="rgba(238,242,255,0.92)";
+  ctx.fillText(placeLabel(), mX+15, mY+4);
+  ctx.shadowBlur=0;
+  try{ ctx.letterSpacing="0px"; }catch(e){}
   ctx.globalAlpha=1;
-  ctx.font="300 11px 'Noto Sans SC',sans-serif";
-  ctx.fillStyle="rgba(226,224,255,"+(0.72*mDim)+")";
-  ctx.fillText(locLabel()+" · "+LOC.country, mX+14, mY+4);
+  ctx.globalCompositeOperation="lighter";
 
   /* memory constellation */
   if(memoryStars.length>1){
@@ -1735,7 +3022,8 @@ function frame(now){
   }
   for(var mj=0;mj<memoryStars.length;mj++){
     var ms=memoryStars[mj], mxy=starXY(ms);
-    var age=Math.min(1,(now-ms.born)/1600);
+    ms.sx=mxy[0]; ms.sy=mxy[1];
+    var age=Math.max(0,Math.min(1,(now-ms.born)/1600));
     var tw2=0.75+0.45*Math.sin(t*1.6+ms.ph);
     var msSize=(5.5+ (ms.who==="user"?2:0))*tw2*age;
     ctx.globalAlpha=0.9*age*(1-0.5*focusE);
@@ -1743,12 +3031,24 @@ function frame(now){
     ctx.globalAlpha=age*(1-0.5*focusE);
     ctx.fillStyle="#fff8ec";
     ctx.beginPath(); ctx.arc(mxy[0],mxy[1],1.7,0,Math.PI*2); ctx.fill();
+    if(ms===selectedStar){
+      ctx.globalAlpha=0.75*(1-0.5*focusE);
+      ctx.strokeStyle="rgba(255,214,170,0.9)";
+      ctx.lineWidth=1.2;
+      ctx.beginPath();
+      ctx.arc(mxy[0],mxy[1],12+2.5*Math.sin(t*2.4),0,Math.PI*2);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha=1;
+
+  /* tonight's real moon, hanging beside the nebula */
+  drawMoon(t,focusE,nf);
 
   /* sentence flights: a comet from core to its star */
   for(var fi=flights.length-1;fi>=0;fi--){
     var f=flights[fi], fp=(now-f.t0)/f.dur;
+    if(fp<0) continue;
     if(fp>=1){ flights.splice(fi,1); continue; }
     var ease=1-Math.pow(1-fp,3);
     var dest=starXY(f.star);
@@ -1774,7 +3074,18 @@ function frame(now){
 function drawWave(now){
   var w=wave.width,h=wave.height;
   wctx.clearRect(0,0,w,h);
-  var bars=56, bw=w/bars;
+  /* colour follows who is speaking, easing between the two */
+  var warmTarget = S.mode==="listening" ? 1 : 0;
+  waveWarm += (warmTarget-waveWarm)*0.045;
+  var wr=Math.round(168+(255-168)*waveWarm),
+      wg=Math.round(178+(205-178)*waveWarm),
+      wb=Math.round(255+(145-255)*waveWarm);
+  if(WEATHER.aurora>0.02){   /* the waveform glows green-violet too */
+    wr=Math.round(wr+(130-wr)*WEATHER.aurora*0.45);
+    wg=Math.round(wg+(255-wg)*WEATHER.aurora*0.45);
+    wb=Math.round(wb+(205-wb)*WEATHER.aurora*0.3);
+  }
+  var bars=Math.max(36,Math.round(w/14)), bw=w/bars;
   for(var i=0;i<bars;i++){
     var v;
     if(freqData && micStream && (S.listening||S.level>0.04)){
@@ -1783,10 +3094,13 @@ function drawWave(now){
       var ph=i/bars*Math.PI*2;
       v=(0.22+S.levelSm*0.85)*Math.abs(Math.sin(ph*2+now/420))*Math.exp(-Math.pow(i/bars-0.5,2)*3.2);
     }
+    if(WEATHER.storm>0.02 && !reduced)
+      v=Math.max(0,v+Math.sin(now/37+i*12.9898)*0.16*WEATHER.storm
+        +(Math.sin(now/91+i*3.7)>0.93?-0.22*WEATHER.storm:0));
     var bh=Math.max(3,v*h*0.92);
-    var warm=S.warmth;
-    wctx.fillStyle="rgba("+((170+warm*85)|0)+","+((190+warm*30)|0)+",255,"+(0.35+v*0.6)+")";
-    var x=i*bw+bw*0.28;
+    wctx.fillStyle="rgba("+wr+","+wg+","+wb+","+((0.35+v*0.6)*(1-0.3*NIGHT.factor))+")";
+    var x=i*bw+bw*0.28+(WEATHER.storm>0.02&&!reduced
+      ?Math.sin(now/43+i*7.3)*2.2*WEATHER.storm:0);
     wctx.beginPath();
     if(wctx.roundRect) wctx.roundRect(x,(h-bh)/2,bw*0.44,bh,bw*0.22);
     else wctx.rect(x,(h-bh)/2,bw*0.44,bh);

@@ -1117,21 +1117,21 @@ const server = http.createServer(async (req, res) => {
       const prev = presence.get(id);
       const knockSeq = Math.max(0, Math.min(1e6, Number(args.knockSeq) || 0));
       const knockTarget = String(args.knockTarget || "").slice(0, 64);
+      const knockTimes = prev ? (prev.knockTimes || {}) : {};
       /* targeted knock, anti-spam: same sender at most one delivered knock / 60s */
-      if (prev && knockSeq > (prev.knockSeq || 0) && knockTarget && knockTarget !== id) {
+      if (knockSeq > ((prev && prev.knockSeq) || 0) && knockTarget && knockTarget !== id) {
         const target = presence.get(knockTarget);
-        const lastKnockAt = (prev.knockTimes || {})[knockTarget] || 0;
+        const lastKnockAt = ((prev && prev.knockTimes) || {})[knockTarget] || 0;
         if (target && now - lastKnockAt > 60000) {
           target.pendingKnocks = target.pendingKnocks || [];
           if (target.pendingKnocks.length < 5)
             target.pendingKnocks.push({ fromId: id, fromName: name || (district ? district + "的一颗星" : city + "的一颗星") });
-          prev.knockTimes = prev.knockTimes || {};
-          prev.knockTimes[knockTarget] = now;
+          knockTimes[knockTarget] = now;
         }
       }
       const myKnocks = prev ? (prev.pendingKnocks || []) : [];
       presence.set(id, { region: city, city, district, country, name, lastSeen: now,
-        knockSeq, pendingKnocks: [], knockTimes: prev ? (prev.knockTimes || {}) : {} });
+        knockSeq, pendingKnocks: [], knockTimes });
       for (const [k, v] of presence) if (now - v.lastSeen > 45000) presence.delete(k);
       /* peers: same district first, then city, country, global (cold-start widening) */
       const peers = [];
@@ -1242,7 +1242,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 502, { error: "tts failed" });
       } finally { release(); }
     }
-    if (u.pathname === "/api/respond" && req.method === "POST") {
+    if ((u.pathname === "/api/respond" || u.pathname === "/api/reply") && req.method === "POST") {
       const ip = clientIp(req);
       if (!originOk(req, ip)) return sendJson(res, 403, { error: "forbidden origin" });
       const body = await readBody(req, 16384).catch(() => "");
