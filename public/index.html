@@ -368,7 +368,7 @@ var S = {
   name:"", level:0, levelSm:0, bass:0, mid:0, high:0, centroid:0.4,
   warmth:0.45, warmthT:0.45, speed:1, speedT:1, density:1, densityT:1,
   rotY:0.6, rotX:0.82, zoom:1, parX:0, parY:0, parXT:0, parYT:0,
-  sound:true, listening:false, speaking:false, thinkUntil:0,
+  sound:true, listening:false, speaking:false, thinkUntil:0, think:0, rms:0,
   morph:0, morphT:0, morphHoldUntil:0, turn:0, lastUser:"", entryScale:0.84,
   px:-9999, py:-9999, pDown:false,
   viewAz:180, viewAlt:38, viewAzT:180, viewAltT:38,
@@ -376,9 +376,11 @@ var S = {
   skyFocus:0, focusDx:0, focusDy:0
 };
 function setMode(m){
-  /* mode only drives the waveform colour and the nebula's mood —
-     there is no status text to update */
+  /* mode drives the waveform colour and the nebula's mood; thinking
+     also gets one quiet line so the wait is never a mystery */
   S.mode = m; document.body.dataset.mode = m;
+  if(m==="thinking") hint(LOC.lang.indexOf("zh")===0?"星云在想…":"The nebula is thinking…");
+  else if(hintEl.textContent==="星云在想…"||hintEl.textContent==="The nebula is thinking…") hint("");
 }
 
 /* ---------------- deep night: the later it gets, the quieter ----------------
@@ -2155,6 +2157,34 @@ function morphToWord(word){
 
 /* ---------------- audio: mic analysis + ambient pad ---------------- */
 var audioCtx=null, analyser=null, micStream=null, freqData=null, timeData=null, padGain=null;
+var recStream=null, micGainNode=null, noiseFloor=0.008;
+function micConstraints(){
+  /* quiet, normal speech must register: browser AGC on, and noise
+     suppression off — it was eating soft voices before we heard them */
+  return {audio:{echoCancellation:true,noiseSuppression:false,
+    autoGainControl:true,channelCount:{ideal:1},sampleRate:{ideal:48000}}};
+}
+function setupMic(stream){
+  micStream=stream; recStream=stream;
+  try{ var tr=stream.getAudioTracks()[0];
+    if(tr&&tr.applyConstraints) tr.applyConstraints(micConstraints().audio).catch(function(){});
+  }catch(e){}
+  initAudio();
+  if(!audioCtx||!analyser) return;
+  try{
+    /* gain + compressor: soft speech is lifted and normalised before
+       both the analyser (VAD) and the recorder (transcription), so
+       nobody has to shout at the nebula */
+    var src=audioCtx.createMediaStreamSource(stream);
+    micGainNode=audioCtx.createGain(); micGainNode.gain.value=3.0;
+    var comp=audioCtx.createDynamicsCompressor();
+    comp.threshold.value=-42; comp.knee.value=24; comp.ratio.value=10;
+    comp.attack.value=0.003; comp.release.value=0.25;
+    src.connect(micGainNode); micGainNode.connect(comp); comp.connect(analyser);
+    var dest=audioCtx.createMediaStreamDestination();
+    comp.connect(dest); recStream=dest.stream;
+  }catch(e){ /* raw stream still works, just quieter */ }
+}
 var stormHumGain=null, stormCrackleGain=null, stormAudioAt=0;
 function initAudio(){
   if(audioCtx) { if(audioCtx.state==="suspended") audioCtx.resume(); return; }
@@ -2218,7 +2248,13 @@ function readMic(){
   var sum=0;
   for(var i=0;i<timeData.length;i++){ var v=(timeData[i]-128)/128; sum+=v*v; }
   var rms = Math.sqrt(sum/timeData.length);
-  S.level = Math.min(1, rms*4.2);
+  S.rms=rms;
+  /* track the room's floor only while things are quiet, so the VAD
+     threshold can sit just above it instead of at a fixed shout */
+  if(rms<noiseFloor*2) noiseFloor+=(rms-noiseFloor)*0.02;
+  else noiseFloor*=0.9995;
+  noiseFloor=Math.max(0.003,Math.min(0.03,noiseFloor));
+  S.level = Math.min(1, rms*5.5);
   function band(a,b){ var s=0; for(var k=a;k<b;k++) s+=freqData[k]; return s/((b-a)*255); }
   S.bass = band(2,14); S.mid = band(14,90); S.high = band(90,260);
   var num=0, den=0;
@@ -2310,7 +2346,8 @@ function recMime2(){ var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","a
   for(var i=0;i<c.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i]; return ""; }
 function startRecorder(){
   if(recActive||!micStream||!window.MediaRecorder||S.speaking) return false;
-  try{ var mime=recMime2(); recorder2=new MediaRecorder(micStream,mime?{mimeType:mime}:undefined); }
+  try{ var mime=recMime2(); var ropts={audioBitsPerSecond:64000}; if(mime) ropts.mimeType=mime;
+    recorder2=new MediaRecorder(recStream||micStream,ropts); }
   catch(e){ return false; }
   recChunks2=[]; recOnset=0; recStartAt=Date.now(); recActive=true;
   recorder2.ondataavailable=function(e){ if(e.data&&e.data.size) recChunks2.push(e.data); };
@@ -2324,12 +2361,20 @@ function startRecorder(){
   try{ recorder2.start(250); }catch(e){ recActive=false; return false; }
   S.listening=true; setMode("listening"); hint("说吧，我在听");
   clearInterval(recTimer2);
+  var voiceTicks=0;
   recTimer2=setInterval(function(){
     if(!recActive||S.speaking) return;
     var now=Date.now();
-    if(S.level>0.16){ if(!recOnset) recOnset=now; recLastVoice=now; }
+    /* adaptive VAD: just above the room's noise floor (boosted rms),
+       two ticks to confirm so a click never starts a turn; normal
+       speaking volume clears this easily */
+    var vadThr=Math.max(0.016,Math.min(0.055,noiseFloor*2.4));
+    if(S.rms>vadThr){ voiceTicks++;
+      if(voiceTicks>=2){ if(!recOnset) recOnset=now; recLastVoice=now; }
+    }else{ voiceTicks=0;
+      if(recOnset&&S.rms>vadThr*0.75) recLastVoice=now; }
     var seg=recOnset?now-recOnset:0;
-    if((recOnset&&now-recLastVoice>1300&&seg>700)||seg>20000||(!recOnset&&now-recStartAt>20000)){
+    if((recOnset&&now-recLastVoice>1000&&seg>500)||seg>20000||(!recOnset&&now-recStartAt>20000)){
       clearInterval(recTimer2);
       try{ recorder2.stop(); }catch(e){ recActive=false; }
     }
@@ -2337,7 +2382,7 @@ function startRecorder(){
   return true;
 }
 function uploadRec(blob){
-  if(blob.size<3000){ if(S.entered&&!S.speaking) startListening(); return; }
+  if(blob.size<2000){ if(S.entered&&!S.speaking) startListening(); return; }
   recUploading=true; setMode("thinking");
   fetch("/api/transcribe?language="+encodeURIComponent(LOC.lang),
     {method:"POST",headers:{"content-type":blob.type||"audio/webm"},body:blob})
@@ -2706,15 +2751,8 @@ document.getElementById("enterMic").addEventListener("click", function(){
     });
   };
   if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
-      .then(function(stream){
-        micStream=stream;
-        if(audioCtx && analyser){
-          var src=audioCtx.createMediaStreamSource(stream);
-          src.connect(analyser);
-        }
-        proceed();
-      })
+    navigator.mediaDevices.getUserMedia(micConstraints())
+      .then(function(stream){ setupMic(stream); proceed(); })
       .catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
   }else{
     hint("这个浏览器不支持麦克风，换个浏览器试试");
@@ -2752,10 +2790,8 @@ document.getElementById("talkBtn").addEventListener("click", function(){
     if(ttsAudio){ try{ ttsAudio.pause(); }catch(e){} }
     S.speaking=false;
     if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !micStream){
-      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-        micStream=stream;
-        if(audioCtx&&analyser) audioCtx.createMediaStreamSource(stream).connect(analyser);
-        startListening();
+      navigator.mediaDevices.getUserMedia(micConstraints()).then(function(stream){
+        setupMic(stream); startListening();
       }).catch(function(){ hint("没拿到麦克风，检查一下浏览器权限"); });
     }else startListening();
   }
@@ -2839,7 +2875,7 @@ window.addEventListener("wheel",function(e){
 },{passive:true});
 
 /* ---------------- render ---------------- */
-var startT=performance.now(), lastT=startT;
+var startT=performance.now(), lastT=startT, breathPhase=0;
 function simulatedLevel(now){
   /* speech-like envelope for demo / TTS */
   var t=now/1000;
@@ -2940,18 +2976,26 @@ function frame(now){
   var nebRecede=1-0.26*focusE;   /* nebula eases back a little, never leaves */
   var nebDim=(1-0.40*focusE)*(1-0.22*nf);   /* …dims a little, deeper at night */
 
-  var breath = 1 + Math.sin(t*(Math.PI*2/(5.2+2.4*nf)))*0.028*(1-0.35*nf);
-  var modeScale = S.mode==="thinking" ? 0.84 : 1;
+  /* thinking eases in fast (~0.3s) so the wait reads at a glance,
+     and out again as the reply begins */
+  var thinkT=S.mode==="thinking"?1:0;
+  S.think+=(thinkT-S.think)*(1-Math.exp(-dt*(thinkT>S.think?3.4:2.4)));
+  if(Math.abs(thinkT-S.think)<0.002) S.think=thinkT;
+  var think=S.think;
+  breathPhase+=dt*(Math.PI*2/(5.2+2.4*nf))*(1+think*1.5);
+  var breath = 1 + Math.sin(breathPhase)*(0.028+think*0.04)*(1-0.35*nf);
+  var modeScale = 1-0.13*think;
   S.entryScale += ((S.entered?1:0.84)-S.entryScale)*0.02;
   var scale = R*S.zoom*breath*modeScale*(1+S.levelSm*0.30*(1-0.25*nf))*S.density*S.entryScale*nebRecede;
   var cx = CX + S.parX*-16, cy = CY + S.parY*-11;
   var cosY=Math.cos(S.rotY), sinY=Math.sin(S.rotY);
   var cosX=Math.cos(S.rotX), sinX=Math.sin(S.rotX);
-  var swirl = S.mid*0.35 + (S.mode==="thinking"?0.22:0);
+  var swirl = S.mid*0.35 + think*1.15;
   /* the nebula breathes in light as well as size: a slow swell and
      settle of brightness on the same ~5s cycle as the scale breath */
   var breathLight = reduced ? 1
-    : (0.88-0.08*nf)+(0.32-0.15*nf)*(0.5+0.5*Math.sin(t*(Math.PI*2/(5.2+2.4*nf))-0.7));
+    : (0.88-0.08*nf)+(0.32-0.15*nf)*(0.5+0.5*Math.sin(breathPhase-0.7))
+      +think*0.16*(0.5+0.5*Math.sin(t*4.2));
 
   /* trails */
   ctx.globalCompositeOperation="source-over";
@@ -3000,9 +3044,9 @@ function frame(now){
   ctx.globalAlpha=1;
 
   /* core, breathing brighter and dimmer with the nebula */
-  var coreR=R*0.105*(1+S.levelSm*0.35)*breath*S.entryScale*nebRecede;
+  var coreR=R*0.105*(1+S.levelSm*0.35)*(1+think*(0.20+0.15*Math.sin(t*4.2)))*breath*S.entryScale*nebRecede;
   var core=ctx.createRadialGradient(cx,cy,0,cx,cy,coreR*2.2);
-  core.addColorStop(0,"rgba(255,252,245,"+(0.78*nebDim*breathLight)+")");
+  core.addColorStop(0,"rgba(255,252,245,"+(Math.min(1,(0.78+0.22*think)*nebDim*breathLight))+")");
   core.addColorStop(0.22,"rgba(255,"+((215+S.warmth*25)|0)+",200,"+(0.22*nebDim*breathLight)+")");
   core.addColorStop(0.55,"rgba(190,170,255,"+(0.05*nebDim)+")");
   core.addColorStop(1,"rgba(160,160,255,0)");
@@ -3010,8 +3054,8 @@ function frame(now){
   ctx.beginPath(); ctx.arc(cx,cy,coreR*2.2,0,Math.PI*2); ctx.fill();
 
   /* orbit rings */
-  ctx.strokeStyle="rgba(200,205,255,"+((0.018+S.levelSm*0.03)*nebDim)+")";
-  ctx.lineWidth=1;
+  ctx.strokeStyle="rgba(200,205,255,"+((0.018+S.levelSm*0.03+think*0.10)*nebDim)+")";
+  ctx.lineWidth=1+think*0.8;
   [1.02,1.22].forEach(function(rr,ri){
     ctx.beginPath();
     for(var a=0;a<=Math.PI*2+0.1;a+=0.12){
@@ -3030,7 +3074,7 @@ function frame(now){
     var p=parts[i];
     p.a += dt*p.sp*S.speed*(1-0.45*nf)*(1+swirl*(1-0.4*nf));
     var boost=bandBoost[p.band];
-    var rr=p.rr*(1+boost*0.28+S.levelSm*0.14);
+    var rr=p.rr*(1+boost*0.28+S.levelSm*0.14)*(1-0.17*think);
     var x,y,z;
     if(p.disc){
       x=Math.cos(p.a)*rr; z=Math.sin(p.a)*rr;
@@ -3091,6 +3135,29 @@ function frame(now){
   }
   ctx.globalAlpha=1;
 
+
+  /* thinking, made visible: rings breathe out of the core and two
+     arcs chase each other around the nebula while it gathers a reply */
+  if(think>0.02){
+    ctx.globalCompositeOperation="lighter";
+    for(var tri=0;tri<3;tri++){
+      var tph=((t*0.42)+tri/3)%1;
+      ctx.strokeStyle="rgba(190,200,255,"+(think*(1-tph)*0.30*nebDim)+")";
+      ctx.lineWidth=1.2;
+      ctx.beginPath();
+      ctx.arc(cx,cy,R*(0.22+tph*1.0)*nebRecede,0,Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle="rgba(230,225,255,"+(think*0.55*nebDim)+")";
+    ctx.lineWidth=1.6; ctx.lineCap="round";
+    for(var tai=0;tai<2;tai++){
+      var ta0=t*1.9+tai*Math.PI;
+      ctx.beginPath();
+      ctx.arc(cx,cy,R*1.10*nebRecede,ta0,ta0+1.15);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation="lighter";
+  }
 
   /* constellations of tonight's sky, projected around where you are looking.
      As focus rises the projection zooms in (~1.95x) and its anchor slides so
@@ -3455,6 +3522,11 @@ function drawWave(now){
     }else{
       var ph=i/bars*Math.PI*2;
       v=(0.22+S.levelSm*0.85)*Math.abs(Math.sin(ph*2+now/420))*Math.exp(-Math.pow(i/bars-0.5,2)*3.2);
+    }
+    if(S.think>0.03){
+      /* a wave travelling along the bars: unmistakably still thinking */
+      var tp=Math.pow(0.5+0.5*Math.sin(now/170-i*0.55),2);
+      v=Math.max(v,S.think*(0.18+0.72*tp)*Math.exp(-Math.pow(i/bars-0.5,2)*1.6));
     }
     if(WEATHER.storm>0.02 && !reduced)
       v=Math.max(0,v+Math.sin(now/37+i*12.9898)*0.16*WEATHER.storm
