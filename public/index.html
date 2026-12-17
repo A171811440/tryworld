@@ -1411,76 +1411,283 @@ function enableOrientation(){
   }else listen();
 }
 
-/* the moon beside the nebula: dark disc, lit limb and terminator from
-   tonight's phase, its name and how much of it is lit underneath.
-   Deep at night a second quiet line says the nebula has gone soft. */
-function moonLitPath(mx,my,mr){
-  var k=Math.cos(2*Math.PI*MOON.phase);   /* terminator bulge */
-  ctx.beginPath();
-  if(MOON.phase<0.5){                     /* waxing: lit on the right */
-    ctx.arc(mx,my,mr,-Math.PI/2,Math.PI/2,false);
-    ctx.ellipse(mx,my,Math.abs(k)*mr,mr,0,Math.PI/2,
-      k>0?-Math.PI/2:Math.PI*1.5,k>0);
-  }else{                                  /* waning: lit on the left */
-    ctx.arc(mx,my,mr,Math.PI/2,Math.PI*1.5,false);
-    ctx.ellipse(mx,my,Math.abs(k)*mr,mr,0,Math.PI*1.5,
-      k<0?Math.PI/2:Math.PI/2,k>0);
+/* the moon beside the nebula, drawn the way the real one looks:
+   a procedurally painted near side — the actual maria in their places
+   (Imbrium, Serenitatis, Tranquillitatis, Crisium, Procellarum…),
+   cratered southern highlands, Tycho's rays — shaded per-pixel by
+   tonight's phase, so the terminator falls soft, the lit limb stays
+   bright, and the dark side is held only by a whisper of earthshine.
+   No outline, no flat disc: silvery-warm light, a wide cool halo that
+   leans toward the lit side, in the nebula's own register. The
+   texture is painted once; the shaded sprite is re-rendered only
+   when the phase has actually moved. */
+function moonSstep(a,b,x){
+  var t=(x-a)/(b-a); t=t<0?0:t>1?1:t; return t*t*(3-2*t);
+}
+function moonHash(ix,iy){
+  var n=(Math.imul(ix,374761393)+Math.imul(iy,668265263))|0;
+  n=Math.imul(n^(n>>>13),1274126177);
+  return ((n^(n>>>16))>>>0)/4294967295;
+}
+function moonNoise(x,y){
+  var ix=Math.floor(x), iy=Math.floor(y), fx=x-ix, fy=y-iy;
+  var ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy);
+  var a=moonHash(ix,iy), b=moonHash(ix+1,iy),
+      c=moonHash(ix,iy+1), d=moonHash(ix+1,iy+1);
+  return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy;
+}
+function moonFbm(x,y,oct){
+  var v=0, amp=0.5, f=1, norm=0;
+  for(var i=0;i<oct;i++){
+    v+=amp*moonNoise(x*f,y*f); norm+=amp; amp*=0.5; f*=2.03;
   }
-  ctx.closePath();
+  return v/norm;
+}
+/* maria of the near side: [cx, cy, rx, ry, rotation, strength] in disc
+   units, x right / y down as seen from the northern hemisphere */
+var MOON_MARIA=[
+  [-0.80,-0.25,0.40,0.58, 0.25,0.95],  /* Oceanus Procellarum */
+  [-0.66, 0.16,0.34,0.38, 0.10,0.90],
+  [-0.52,-0.55,0.32,0.26,-0.30,0.85],
+  [-0.24,-0.54,0.31,0.28, 0.00,1.00],  /* Mare Imbrium */
+  [-0.10,-0.38,0.19,0.17, 0.00,0.75],
+  [ 0.05,-0.22,0.18,0.15, 0.00,0.80],  /* Mare Vaporum */
+  [ 0.16,-0.34,0.17,0.15, 0.00,0.75],
+  [ 0.27,-0.45,0.24,0.22, 0.00,1.00],  /* Mare Serenitatis */
+  [ 0.40,-0.32,0.21,0.19, 0.00,0.90],
+  [ 0.50,-0.14,0.32,0.26, 0.20,1.00],  /* Mare Tranquillitatis */
+  [ 0.66, 0.02,0.19,0.21, 0.00,0.85],
+  [ 0.76, 0.18,0.23,0.34, 0.15,0.95],  /* Mare Fecunditatis */
+  [ 0.84,-0.31,0.16,0.13,-0.20,1.00],  /* Mare Crisium */
+  [-0.48, 0.24,0.21,0.23, 0.00,0.80],
+  [-0.27, 0.36,0.24,0.27, 0.10,0.92],  /* Mare Nubium */
+  [-0.58, 0.43,0.15,0.14, 0.00,0.95],  /* Mare Humorum */
+  [-0.02,-0.88,0.70,0.11, 0.03,0.60],  /* Mare Frigoris */
+  [ 0.56, 0.27,0.14,0.13, 0.00,0.90],  /* Mare Nectaris */
+  [ 0.78,-0.62,0.14,0.11, 0.00,0.70],  /* Mare Humboldtianum */
+  [ 0.96,-0.05,0.11,0.23, 0.00,0.80],  /* Mare Marginis / Smythii */
+  [ 0.62, 0.64,0.21,0.17, 0.00,0.55],  /* Mare Australe */
+  [-0.45,-0.05,0.22,0.20, 0.00,0.75],  /* Mare Insularum */
+  [-0.36, 0.08,0.16,0.14, 0.00,0.80]   /* Mare Cognitum */
+];
+MOON_MARIA.forEach(function(m){
+  m.push(Math.cos(m[4]),Math.sin(m[4]));
+});
+function moonMariaAt(nx,ny,coast){
+  var best=0;
+  for(var i=0;i<MOON_MARIA.length;i++){
+    var m=MOON_MARIA[i];
+    var dx=nx-m[0], dy=ny-m[1];
+    var ex=(dx*m[6]+dy*m[7])/m[2], ey=(-dx*m[7]+dy*m[6])/m[3];
+    var d=Math.sqrt(ex*ex+ey*ey)+coast;
+    var v=m[5]*moonSstep(1.14,0.56,d);
+    if(v>best) best=v;
+  }
+  return best>1?1:best;
+}
+var moonTexture=null, moonSprite=null, moonSpritePhase=-1;
+function buildMoonTexture(){
+  var T=384, half=T/2;
+  var cv=document.createElement("canvas"); cv.width=T; cv.height=T;
+  var g=cv.getContext("2d");
+  var img=g.createImageData(T,T), px=img.data;
+  for(var y=0;y<T;y++){
+    var ny=(y+0.5)/half-1;
+    for(var x=0;x<T;x++){
+      var nx=(x+0.5)/half-1;
+      var r2=nx*nx+ny*ny, o=(y*T+x)*4;
+      if(r2>1){ px[o+3]=0; continue; }
+      /* irregular maria coastlines, then albedo: bright warm highlands,
+         darker blue-grey seas, mottled at three scales */
+      var coast=(moonFbm(nx*2.2+11.3,ny*2.2+4.7,3)-0.5)*0.52;
+      var mare=moonMariaAt(nx,ny,coast);
+      var large=moonFbm(nx*2.2+7.1,ny*2.2+3.4,4);
+      var med=moonFbm(nx*7.5+21.7,ny*7.5+9.2,3);
+      var detail=moonFbm(nx*16+31.2,ny*16+17.6,3);
+      var fine=moonNoise(nx*38+5.5,ny*38+13.9);
+      var high=0.805+(large-0.5)*0.16+(med-0.5)*0.15+(detail-0.5)*0.10+(fine-0.5)*0.07;
+      var sea=0.545+(large-0.5)*0.08+(med-0.5)*0.06+(detail-0.5)*0.04+(fine-0.5)*0.045;
+      var alb=high*(1-mare)+sea*mare;
+      alb+=0.05*moonSstep(0.25,0.95,ny)*(1-mare);   /* bright southern highlands */
+      alb-=0.035*moonSstep(-0.55,-1,ny);            /* quieter toward the north limb */
+      var cr=1.02-0.12*mare, cg=1.0-0.035*mare, cb=0.955+0.125*mare;
+      px[o]  =Math.max(0,Math.min(255,alb*cr*255));
+      px[o+1]=Math.max(0,Math.min(255,alb*cg*255));
+      px[o+2]=Math.max(0,Math.min(255,alb*cb*255));
+      px[o+3]=255;
+    }
+  }
+  g.putImageData(img,0,0);
+
+  /* craters: a seeded scatter, denser and stronger in the highlands,
+     each a soft dark floor inside a pale rim — the full-moon look */
+  var seed=20261218;
+  function rng(){
+    seed|=0; seed=seed+0x6D2B79F5|0;
+    var t=Math.imul(seed^(seed>>>15),1|seed);
+    t=t+Math.imul(t^(t>>>7),61|t)^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  }
+  function crater(cx,cy,cr,alpha,bright){
+    var X=(cx+1)*half, Y=(cy+1)*half, Rp=Math.max(0.8,cr*half);
+    var floor=g.createRadialGradient(X,Y,0,X,Y,Rp);
+    floor.addColorStop(0,"rgba(56,58,76,"+alpha+")");
+    floor.addColorStop(0.72,"rgba(70,72,90,"+(alpha*0.55)+")");
+    floor.addColorStop(1,"rgba(70,72,90,0)");
+    g.fillStyle=floor;
+    g.beginPath(); g.arc(X,Y,Rp,0,Math.PI*2); g.fill();
+    g.strokeStyle="rgba(255,250,238,"+(alpha*(bright?1.5:0.95))+")";
+    g.lineWidth=Math.max(0.6,Rp*0.17);
+    g.beginPath(); g.arc(X,Y,Rp*0.92,0,Math.PI*2); g.stroke();
+    if(bright){
+      var glow=g.createRadialGradient(X,Y,0,X,Y,Rp*2.6);
+      glow.addColorStop(0,"rgba(255,252,242,"+(alpha*1.15)+")");
+      glow.addColorStop(1,"rgba(255,252,242,0)");
+      g.fillStyle=glow;
+      g.beginPath(); g.arc(X,Y,Rp*2.6,0,Math.PI*2); g.fill();
+    }
+  }
+  function rays(cx,cy,count,maxLen,alpha){
+    var X=(cx+1)*half, Y=(cy+1)*half;
+    g.save();
+    g.globalCompositeOperation="lighter";
+    g.lineCap="round";
+    for(var i=0;i<count;i++){
+      var a=rng()*Math.PI*2;
+      var len=(0.25+Math.pow(rng(),1.6)*0.75)*maxLen*half;
+      var bend=(rng()-0.5)*0.14*len;
+      g.strokeStyle="rgba(255,248,232,"+(alpha*(0.4+rng()*0.6))+")";
+      g.lineWidth=0.7+rng()*1.3;
+      g.beginPath();
+      g.moveTo(X,Y);
+      g.quadraticCurveTo(
+        X+Math.cos(a)*len*0.55-Math.sin(a)*bend,
+        Y+Math.sin(a)*len*0.55+Math.cos(a)*bend,
+        X+Math.cos(a)*len, Y+Math.sin(a)*len);
+      g.stroke();
+    }
+    g.restore();
+  }
+  for(var i=0;i<1150;i++){
+    var a=rng()*Math.PI*2, rr=Math.sqrt(rng())*0.965;
+    var cx=Math.cos(a)*rr, cy=Math.sin(a)*rr;
+    var cr=0.006+Math.pow(rng(),2.5)*0.040;
+    var mareHere=moonMariaAt(cx,cy,0);
+    var alpha=(0.13+rng()*0.24)*(1-0.55*mareHere)*
+      (0.75+0.45*moonSstep(-0.2,0.9,cy));
+    crater(cx,cy,cr,alpha,false);
+  }
+  /* the named ones, where they really are */
+  crater(-0.10,-0.78,0.045,0.34,false);  /* Plato, dark floor */
+  crater(-0.22, 0.80,0.068,0.20,false);  /* Clavius */
+  crater( 0.02, 0.02,0.040,0.18,false);  /* Ptolemaeus */
+  crater( 0.13,-0.02,0.032,0.20,false);  /* Alphonsus */
+  crater(-0.34,-0.17,0.040,0.30,true);   /* Copernicus */
+  crater(-0.61,-0.14,0.030,0.34,true);   /* Kepler */
+  crater(-0.67,-0.40,0.027,0.46,true);   /* Aristarchus, the brightest */
+  crater( 0.64,-0.62,0.034,0.22,false);  /* Endymion */
+  rays(-0.34,-0.17,44,0.55,0.045);
+  rays(-0.61,-0.14,36,0.45,0.04);
+  crater(-0.14,0.68,0.046,0.42,true);    /* Tycho */
+  rays(-0.14,0.68,96,1.25,0.055);
+  moonTexture=cv;
+}
+function renderMoonSprite(){
+  if(!moonTexture) buildMoonTexture();
+  var S=256, half=S/2;
+  if(!moonSprite){
+    moonSprite=document.createElement("canvas");
+    moonSprite.width=S; moonSprite.height=S;
+  }
+  var g=moonSprite.getContext("2d");
+  g.clearRect(0,0,S,S);
+  g.drawImage(moonTexture,0,0,S,S);
+  var img=g.getImageData(0,0,S,S), px=img.data;
+  /* sun direction from the phase: waxing lights the right limb,
+     full moon lights the face, waning the left; a slight tilt from
+     above so the terminator never reads as a diagram */
+  var th=2*Math.PI*MOON.phase;
+  var sx=Math.sin(th), sy=-0.12, sz=-Math.cos(th);
+  var sl=Math.sqrt(sx*sx+sy*sy+sz*sz); sx/=sl; sy/=sl; sz/=sl;
+  var earthshine=0.020+0.10*(1-MOON.illum);
+  for(var y=0;y<S;y++){
+    var ny=(y+0.5)/half-1;
+    for(var x=0;x<S;x++){
+      var nx=(x+0.5)/half-1;
+      var r2=nx*nx+ny*ny, o=(y*S+x)*4;
+      if(r2>1.02){ px[o+3]=0; continue; }
+      var nz=Math.sqrt(Math.max(0,1-r2));
+      var d=nx*sx+ny*sy+nz*sz;
+      var lit=moonSstep(-0.055,0.20,d);          /* the soft terminator */
+      var ls=d>0?Math.min(2*d/(d+nz+0.001),1.16):0;
+      var bright=earthshine+lit*Math.pow(ls,0.82)*1.04;
+      bright*=0.94+0.06*nz;                      /* a breath of limb falloff */
+      var tr=0.60+(1.01-0.60)*lit;               /* earthshine blue -> warm silver */
+      var tg=0.71+(0.995-0.71)*lit;
+      var tb=1.06+(0.95-1.06)*lit;
+      px[o]  =Math.max(0,Math.min(255,px[o]*bright*tr));
+      px[o+1]=Math.max(0,Math.min(255,px[o+1]*bright*tg));
+      px[o+2]=Math.max(0,Math.min(255,px[o+2]*bright*tb));
+      px[o+3]=255*moonSstep(1.0,0.988,Math.sqrt(r2));
+    }
+  }
+  g.putImageData(img,0,0);
+  moonSpritePhase=MOON.phase;
 }
 function drawMoon(t,focusE,nf){
-  var mr=W<640?19:25;
-  var mx=Math.min(W-mr-30,CX+R*1.48);
-  var my=Math.max(108,CY-R*1.02);
+  var mr=W<640?23:Math.max(30,Math.min(38,Math.min(W,H)*0.045));
+  var mx=Math.min(W-mr-34,CX+R*1.48);
+  var my=Math.max(mr+76,CY-R*1.02);
   MOON.x=mx; MOON.y=my; MOON.r=mr;
-  var dim=(1-0.55*focusE)*(1-0.18*nf);
+  /* fog and rain swallow the moon first; deep night rests it */
+  var dim=(1-0.55*focusE)*(1-0.16*nf)*
+    (1-0.5*WEATHER.fog-0.22*WEATHER.rain-0.18*WEATHER.snow);
+  if(dim<0.04) dim=0.04;
+  if(Math.abs(MOON.phase-moonSpritePhase)>0.0006) renderMoonSprite();
+
+  /* moonlight: a tight warm silver glow leaning toward the lit side,
+     inside a wide cool wash the colour of the nebula — both falling
+     off in soft steps, breathing almost imperceptibly */
+  var breath=reduced?1:1+0.05*Math.sin(t*0.35);
+  var th=2*Math.PI*MOON.phase;
+  var hx=mx+Math.sin(th)*mr*0.34, hy=my-mr*0.05;
   ctx.globalCompositeOperation="lighter";
-  var haloR=mr*3.4;
-  var halo=ctx.createRadialGradient(mx,my,0,mx,my,haloR);
-  var haloA=(0.03+0.13*MOON.illum)*dim;
-  halo.addColorStop(0,"rgba(255,240,210,"+haloA+")");
-  halo.addColorStop(1,"rgba(255,240,210,0)");
-  ctx.fillStyle=halo;
-  ctx.beginPath(); ctx.arc(mx,my,haloR,0,Math.PI*2); ctx.fill();
+  var wideR=mr*5.2, wideA=(0.012+0.042*MOON.illum)*dim*breath;
+  var wide=ctx.createRadialGradient(hx,hy,0,hx,hy,wideR);
+  wide.addColorStop(0,"rgba(168,178,255,"+wideA+")");
+  wide.addColorStop(0.35,"rgba(168,178,255,"+(wideA*0.38)+")");
+  wide.addColorStop(0.7,"rgba(150,160,240,"+(wideA*0.12)+")");
+  wide.addColorStop(1,"rgba(150,160,240,0)");
+  ctx.fillStyle=wide;
+  ctx.beginPath(); ctx.arc(hx,hy,wideR,0,Math.PI*2); ctx.fill();
+  var innerR=mr*2.7, innerA=(0.045+0.125*MOON.illum)*dim*breath;
+  var inner=ctx.createRadialGradient(hx,hy,0,hx,hy,innerR);
+  inner.addColorStop(0,"rgba(255,244,220,"+innerA+")");
+  inner.addColorStop(0.3,"rgba(250,238,214,"+(innerA*0.42)+")");
+  inner.addColorStop(0.62,"rgba(240,230,208,"+(innerA*0.13)+")");
+  inner.addColorStop(1,"rgba(240,230,208,0)");
+  ctx.fillStyle=inner;
+  ctx.beginPath(); ctx.arc(hx,hy,innerR,0,Math.PI*2); ctx.fill();
+
+  /* the disc itself */
   ctx.globalCompositeOperation="source-over";
-  /* the unlit disc, barely there, so a crescent still reads as a moon */
   ctx.globalAlpha=dim;
-  ctx.fillStyle="rgba(178,188,224,0.13)";
-  ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle="rgba(220,226,255,0.30)";
-  ctx.lineWidth=1;
-  ctx.beginPath(); ctx.arc(mx,my,mr,0,Math.PI*2); ctx.stroke();
-  if(MOON.illum>0.004){
-    moonLitPath(mx,my,mr);
-    var lit=ctx.createRadialGradient(mx-mr*0.35,my-mr*0.35,mr*0.1,mx,my,mr*1.15);
-    lit.addColorStop(0,"rgba(255,250,236,0.98)");
-    lit.addColorStop(0.75,"rgba(244,234,210,0.95)");
-    lit.addColorStop(1,"rgba(222,208,182,0.92)");
-    ctx.fillStyle=lit; ctx.fill();
-    ctx.save();
-    moonLitPath(mx,my,mr); ctx.clip();
-    ctx.fillStyle="rgba(168,156,132,0.20)";
-    [[-0.32,-0.28,0.20],[0.28,-0.05,0.15],[-0.05,0.34,0.17],
-     [0.42,0.38,0.11],[-0.48,0.18,0.10]].forEach(function(c){
-      ctx.beginPath();
-      ctx.arc(mx+c[0]*mr,my+c[1]*mr,c[2]*mr,0,Math.PI*2); ctx.fill();
-    });
-    ctx.restore();
-  }
+  ctx.drawImage(moonSprite,mx-mr,my-mr,mr*2,mr*2);
   ctx.globalAlpha=1;
+
   /* name and lit fraction, in the interface's quiet register */
   var label=MOON.name+" · 照亮 "+Math.round(MOON.illum*100)+"%";
   ctx.font="300 10.5px 'Noto Serif SC',serif";
-  try{ ctx.letterSpacing="1px"; }catch(e){}
+  try{ ctx.letterSpacing="1.5px"; }catch(e){}
   var lx=Math.max(64,Math.min(W-64,mx));
   ctx.textAlign="center";
   ctx.shadowColor="rgba(0,0,10,0.9)"; ctx.shadowBlur=7;
-  ctx.fillStyle="rgba(232,230,255,"+(0.62*dim)+")";
-  ctx.fillText(label,lx,my+mr+19);
+  ctx.fillStyle="rgba(232,230,255,"+(0.55*dim)+")";
+  ctx.fillText(label,lx,my+mr+20);
   if(nf>0.18){
     ctx.font="300 9px 'Noto Sans SC',sans-serif";
     ctx.fillStyle="rgba(226,224,255,"+(0.5*nf*dim)+")";
-    ctx.fillText("夜深了 · 星云放轻了",lx,my+mr+36);
+    ctx.fillText("夜深了 · 星云放轻了",lx,my+mr+37);
   }
   ctx.shadowBlur=0;
   try{ ctx.letterSpacing="0px"; }catch(e){}
