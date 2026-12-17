@@ -291,16 +291,16 @@ function ruleReply(args) {
   return { reply, mood: MOOD_BY_EMOTION[args.emotion] || "calm", thing, engine: "rules" };
 }
 
-/* ---------- LLM reply: configured key -> keyless free -> rules ----------
-   Serious replies need a real model. Chain:
-   1. LLM_API_KEY (owner-supplied, e.g. a 公益站 key pasted into Render
-      Environment; LLM_BASE_URL / LLM_MODEL pick the endpoint/model).
-   2. Keyless free gateway (default Kilo anonymous free models, tested
-      2026-12-17: upstage/solar-mini-4-5-free answers Chinese in ~1.5s,
-      no key, ~200 req/hour per server IP; upstream may log prompts).
-      Disable with LLM_FREE_FALLBACK=0; override LLM_FREE_BASE_URL /
-      LLM_FREE_MODEL. Extra free models are tried if the first fails.
-   3. Content-aware ruleReply() — the visitor is never met with silence.
+/* ---------- LLM reply: free chain first, sign-in quota last ----------
+   Daily replies must not eat the owner's check-in quota. Chain:
+   1. SiliconFlow Qwen/Qwen3-8B (0 yuan, enable_thinking off so it
+      answers directly; reuses SILICONFLOW_API_KEY, same key as STT).
+   2. SiliconFlow THUDM/GLM-4-9B-0414 (0 yuan, same key).
+   3. Kilo kilo-auto/free (keyless free gateway; upstream may log
+      prompts). Disable free layers with LLM_FREE_FALLBACK=0.
+   4. LLM_API_KEY (agentrouter 公益站 key in Render Environment;
+      LLM_BASE_URL / LLM_MODEL) — fallback only.
+   5. Content-aware ruleReply() — the visitor is never met with silence.
    History is sent as real chat messages, so the model follows context. */
 function inferLanguage(args) {
   const text = String(args.utterance || "");
@@ -357,7 +357,7 @@ function buildMessages(args) {
   });
   return messages;
 }
-async function callChatModel({ base, model, apiKey, messages, timeoutMs }) {
+async function callChatModel({ base, model, apiKey, messages, timeoutMs, extraBody }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -367,7 +367,7 @@ async function callChatModel({ base, model, apiKey, messages, timeoutMs }) {
       method: "POST",
       signal: ctrl.signal,
       headers,
-      body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: envInt("LLM_MAX_TOKENS", 350, 64, 1000) }),
+      body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: envInt("LLM_MAX_TOKENS", 350, 64, 1000), ...(extraBody || {}) }),
     });
     if (!resp.ok) throw new Error("llm status " + resp.status);
     const data = await resp.json();
@@ -401,6 +401,35 @@ function parseModelReply(content, args, engine) {
 }
 function llmProviders(tier) {
   const providers = [];
+  if (process.env.LLM_FREE_FALLBACK !== "0") {
+    if (process.env.SILICONFLOW_API_KEY) {
+      const sfBase = process.env.SILICONFLOW_BASE_URL || "https://api.siliconflow.cn/v1";
+      providers.push({
+        engine: "siliconflow-qwen3-8b",
+        base: sfBase,
+        model: process.env.SILICONFLOW_LLM_MODEL || "Qwen/Qwen3-8B",
+        apiKey: process.env.SILICONFLOW_API_KEY,
+        timeoutMs: 15000,
+        extraBody: { enable_thinking: false },
+      });
+      providers.push({
+        engine: "siliconflow-glm-4-9b",
+        base: sfBase,
+        model: process.env.SILICONFLOW_LLM_MODEL2 || "THUDM/GLM-4-9B-0414",
+        apiKey: process.env.SILICONFLOW_API_KEY,
+        timeoutMs: 15000,
+      });
+    }
+    providers.push({
+      engine: "kilo-free",
+      base: process.env.LLM_FREE_BASE_URL || "https://ai-gateway.kilo.ai/api/v1",
+      model: process.env.LLM_FREE_MODEL || "kilo-auto/free",
+      apiKey: null,
+      timeoutMs: 15000,
+    });
+  }
+  /* agentrouter (sign-in quota) only as the last model fallback;
+     the "free" tier (over per-IP daily) never touches it */
   if (tier !== "free" && process.env.LLM_API_KEY) {
     providers.push({
       engine: "llm-key",
@@ -409,15 +438,6 @@ function llmProviders(tier) {
       apiKey: process.env.LLM_API_KEY,
       timeoutMs: 20000,
     });
-  }
-  if (process.env.LLM_FREE_FALLBACK !== "0") {
-    const freeBase = process.env.LLM_FREE_BASE_URL || "https://ai-gateway.kilo.ai/api/v1";
-    const freeModels = process.env.LLM_FREE_MODEL
-      ? [process.env.LLM_FREE_MODEL]
-      : ["upstage/solar-mini-4-5-free", "openrouter/free", "kilo-auto/free"];
-    for (const model of freeModels) {
-      providers.push({ engine: "llm-free", base: freeBase, model, apiKey: null, timeoutMs: 15000 });
-    }
   }
   return providers;
 }
@@ -1129,7 +1149,8 @@ const server = http.createServer(async (req, res) => {
           ? (process.env.LLM_BASE_URL || "https://api.openai.com/v1") : null,
         llmModel: process.env.LLM_API_KEY ? (process.env.LLM_MODEL || "gpt-4o-mini") : null,
         freeFallback: process.env.LLM_FREE_FALLBACK !== "0",
-        freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
+        freeModel: process.env.LLM_FREE_MODEL || "kilo-auto/free",
+        llmChain: "siliconflow-qwen3-8b>siliconflow-glm-4-9b>kilo-free>agentrouter>rules",
         sttConfigured: true,
         sttEngine: (process.env.SILICONFLOW_API_KEY ? "siliconflow>" : "") +
           (process.env.HF_TOKEN ? "hf-inference>" : "") +
