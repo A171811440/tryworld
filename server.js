@@ -992,7 +992,7 @@ async function hfStt(audio, space, api) {
   }
   throw new Error("hf stream ended");
 }
-async function openAiStt({ base, apiKey, model, audio, type, ext, lang }) {
+async function openAiStt({ base, apiKey, model, audio, type, ext, lang, timeoutMs }) {
   const form = new FormData();
   form.append("file", new Blob([audio], { type }), "voice." + ext);
   form.append("model", model);
@@ -1000,7 +1000,7 @@ async function openAiStt({ base, apiKey, model, audio, type, ext, lang }) {
   const headers = {};
   if (apiKey) headers.authorization = "Bearer " + apiKey;
   const resp = await fetchTimeout(base.replace(/\/+$/, "") + "/audio/transcriptions",
-    { method: "POST", headers, body: form }, 45000);
+    { method: "POST", headers, body: form }, timeoutMs || 45000);
   if (!resp.ok) throw new Error("stt status " + resp.status);
   const data = await resp.json();
   const text = String(data.text || "").trim();
@@ -1011,8 +1011,10 @@ async function openAiStt({ base, apiKey, model, audio, type, ext, lang }) {
    testing 2026-12-17 the same clip succeeded ~1 in 3 calls, failing
    fast with event:error data:null. Rotate across three Whisper
    endpoints (two Spaces) with a short pause between rounds; a single
-   visitor sentence then usually lands within ~2 rounds. HF_TOKEN, if
-   the owner ever sets one, is sent as Authorization and lifts quota. */
+   visitor sentence then usually lands within ~2 rounds. NOTE: an
+   HF_TOKEN does NOT lift Space ZeroGPU quota (verified 2026-12-18:
+   3x 502 hf space error:null with owner token set) — hence the two
+   authenticated tiers in serverTranscribe ahead of the Spaces. */
 const HF_STT_ENDPOINTS = [
   ["openai-whisper", "predict"],
   ["hf-audio-whisper-large-v3", "transcribe_1"],
@@ -1021,6 +1023,33 @@ const HF_STT_ENDPOINTS = [
 let hfRotate = 0;
 async function serverTranscribe(audio, type, ext, lang) {
   const errors = [];
+  /* Tier 1: SiliconFlow SenseVoiceSmall (free tier, owner key).
+     Official docs list only file+model — no language field, so lang
+     is deliberately not sent. */
+  if (process.env.SILICONFLOW_API_KEY) {
+    const model = process.env.SILICONFLOW_STT_MODEL || "FunAudioLLM/SenseVoiceSmall";
+    try {
+      const text = await openAiStt({
+        base: process.env.SILICONFLOW_BASE_URL || "https://api.siliconflow.cn/v1",
+        apiKey: process.env.SILICONFLOW_API_KEY,
+        model, audio, type, ext, timeoutMs: 30000 });
+      return { text, engine: "siliconflow", model };
+    } catch (e) { errors.push("siliconflow: " + e.message); }
+  }
+  /* Tier 2: HF Inference Providers router (OpenAI-compatible,
+     documented at huggingface.co/docs/inference-providers/routing).
+     Needs a token allowed to call Inference Providers; a plain READ
+     token may 401/403 — fail fast into the Space tier below. */
+  if (process.env.HF_TOKEN) {
+    const model = process.env.HF_STT_MODEL || "openai/whisper-large-v3";
+    try {
+      const text = await openAiStt({
+        base: "https://router.huggingface.co/v1",
+        apiKey: process.env.HF_TOKEN,
+        model, audio, type, ext, lang, timeoutMs: 30000 });
+      return { text, engine: "hf-inference", model };
+    } catch (e) { errors.push("hf-inference: " + e.message); }
+  }
   if (process.env.HF_STT !== "0") {
     const rounds = envInt("HF_STT_ROUNDS", 3, 1, 5);
     for (let round = 0; round < rounds; round++) {
@@ -1077,7 +1106,12 @@ const server = http.createServer(async (req, res) => {
         llmModel: process.env.LLM_API_KEY ? (process.env.LLM_MODEL || "gpt-4o-mini") : null,
         freeFallback: process.env.LLM_FREE_FALLBACK !== "0",
         freeModel: process.env.LLM_FREE_MODEL || "upstage/solar-mini-4-5-free",
-        sttConfigured: true, sttEngine: "hf-whisper>ovh-whisper>key-whisper",
+        sttConfigured: true,
+        sttEngine: (process.env.SILICONFLOW_API_KEY ? "siliconflow>" : "") +
+          (process.env.HF_TOKEN ? "hf-inference>" : "") +
+          "hf-space>ovh-whisper>key-whisper",
+        siliconflowConfigured: !!process.env.SILICONFLOW_API_KEY,
+        hfTokenConfigured: !!process.env.HF_TOKEN,
         sttModel: process.env.STT_MODEL || "whisper-large-v3",
         ttsConfigured: true,
         ttsEngine: (process.env.BREEZEBLUE_API_KEY ? "breezeblue>" : "") +
